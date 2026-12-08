@@ -87,6 +87,7 @@ int main() {
     }
     SetConfigFlags(FLAG_FULLSCREEN_MODE);
     InitWindow(1280,720,"Arcade");    SetExitKey(KEY_NULL);
+    ChangeDirectory(GetApplicationDirectory());
     InitAudioDevice();
     SetTargetFPS(60);
     bgm = LoadMusicStream("assets/sounds/main_menu.mp3");

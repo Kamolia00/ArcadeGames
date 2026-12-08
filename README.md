@@ -2,7 +2,7 @@
 
 A collection of classic arcade games built with C++ and [raylib](https://www.raylib.com/). Includes Tic-Tac-Toe (XO), Connect 4, Snake, and Pong — each playable via a GUI with player-vs-player and player-vs-AI modes.
 
-🌐 **Play it online:** [https://kamolia00.github.io/ArcadeGames/](https://kamolia00.github.io/ArcadeGames/)
+This is a native desktop app: it runs as a regular Windows executable with no browser or web server required.
 
 ## Games
 
@@ -36,15 +36,16 @@ A collection of classic arcade games built with C++ and [raylib](https://www.ray
 
 3. **Build**
    ```bash
-   cmake -B cmake-build-debug -G "MinGW Makefiles"
-   cmake --build cmake-build-debug --target ArcadeGames
+   cmake -B cmake-build-release -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+   cmake --build cmake-build-release --target ArcadeGames
    ```
+   The build is configured for a static Release build, so the exe does not require MinGW/GCC DLLs at runtime.
 
 4. **Run**
    ```bash
-   ./cmake-build-debug/ArcadeGames.exe
+   ./dist/ArcadeGames.exe
    ```
-   > Assets (images and sounds) are automatically copied to the build directory after a successful build.
+   > The executable is written to `dist/` and the `assets` folder is copied next to it automatically. Because the game changes to its own directory at startup, you can launch it from anywhere. Zip `dist/` to distribute the game.
 
 ## Project Structure
 
@@ -63,7 +64,8 @@ ArcadeGamesByKamolia/
 ├── pong/
 │   ├── pong game/            # Pong game logic and ball physics
 │   └── menus/                # Pong menus
-└── player stuff/             # Shared player class and input validation
+├── player stuff/             # Shared player class and input validation
+└── dist/                     # Build output: exe + copied assets (generated)
 ```
 
 ## Scripts & Build Targets
@@ -72,7 +74,7 @@ ArcadeGamesByKamolia/
 |---------|-------------|
 | `cmake --build <build-dir> --target ArcadeGames` | Build the executable |
 
-A post-build step copies `assets/` into the build directory automatically.
+A post-build step copies `assets/` into `dist/assets` automatically.
 
 ## Environment Variables
 

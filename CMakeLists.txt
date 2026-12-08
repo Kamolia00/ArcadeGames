@@ -3,6 +3,15 @@ project(ArcadeGames)
 set(CMAKE_CXX_STANDARD 14)
 set(RAYLIB_DIR "D:/raylib-6.0_win64_mingw-w64")
 
+# Default to a Release build when no build type is provided.
+if (NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif ()
+
+# Put the executable in dist/ next to a copy of the assets folder so the
+# game can be zipped up and run as a regular Windows app.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/dist)
+
 include_directories(.)
 include_directories(${RAYLIB_DIR}/include)
 link_directories(${RAYLIB_DIR}/lib)
@@ -26,6 +35,12 @@ add_executable(ArcadeGames
 )
 
 target_link_libraries(ArcadeGames raylib winmm gdi32 opengl32)
+
+# Link the runtime statically so the exe runs on any Windows PC without
+# MinGW/GCC DLLs installed.
+if (MINGW)
+    target_link_options(ArcadeGames PRIVATE -static -static-libgcc -static-libstdc++)
+endif ()
 
 add_custom_command(TARGET ArcadeGames POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory

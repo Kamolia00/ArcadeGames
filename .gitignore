@@ -1,0 +1,8 @@
+# Build outputs
+*.exe
+build/
+cmake-build-*/
+build-*/
+
+# Packaged game output
+dist/
