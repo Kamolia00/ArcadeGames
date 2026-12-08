@@ -110,28 +110,59 @@ int main() {
 //1 xo ,c4,snake,pong
         switch (game) {
             case 1: {
-                int mode = showmenu();
-                if (mode == 0) break;
-                switch (mode) {
-                    case 1: {
-                        if (!getPlayerName(p1, "Player 1")) break;
-                        if (!getPlayerSymbol(p1, p1.getName())) break;
-                        if (!getPlayerName(p2, "Player 2")) break;
+                bool exitToMain = false;
+                while (!exitToMain && !WindowShouldClose()) {
+                    int mode = showmenu();
+                    if (mode != 1 && mode != 2) break;
+
+                    if (mode == 1) {
+                        // Setup: Player 1 name -> Player 1 symbol -> Player 2 name
+                        bool cancel = false;
+                        int step = 0;
+                        while (!cancel && !WindowShouldClose()) {
+                            if (step == 0) {
+                                if (getPlayerName(p1, "Player 1")) step = 1;
+                                else cancel = true;               // back -> game mode menu
+                            } else if (step == 1) {
+                                if (getPlayerSymbol(p1, p1.getName())) step = 2;
+                                else step = 0;                    // back -> Player 1 name
+                            } else {
+                                if (getPlayerName(p2, "Player 2")) break;
+                                else step = 1;                    // back -> symbol
+                            }
+                        }
+                        if (cancel) continue;
+                        if (WindowShouldClose()) break;
+
                         p2.setSymbol(p1.getSymbol() == 'X' ? 'O' : 'X');
                         while (!WindowShouldClose()) {
                             XO xgame(p1, p2);
                             xgame.playGameGUI_pvp();
                             if (WindowShouldClose()) break;
-                            if (showPostGameMenu(p1, p2) == 0) break;
+                            if (showPostGameMenu(p1, p2) == 0) { exitToMain = true; break; }
                         }
-                        break;
-                    }
-                    case 2: {
-                        if (!getPlayerName(p1, "Player 1")) break;
-                        if (!getPlayerSymbol(p1, p1.getName())) break;
-                        ai.setSymbol(p1.getSymbol() == 'X' ? 'O' : 'X');
-                        int diff = showAiMenu();
-                        if (diff == 0) break;
+                    } else {
+                        // Setup: Player 1 name -> Player 1 symbol -> difficulty
+                        bool cancel = false, ready = false;
+                        int step = 0, diff = 0;
+                        while (!cancel && !ready && !WindowShouldClose()) {
+                            if (step == 0) {
+                                if (getPlayerName(p1, "Player 1")) step = 1;
+                                else cancel = true;               // back -> game mode menu
+                            } else if (step == 1) {
+                                if (getPlayerSymbol(p1, p1.getName())) {
+                                    ai.setSymbol(p1.getSymbol() == 'X' ? 'O' : 'X');
+                                    step = 2;
+                                } else step = 0;                  // back -> Player 1 name
+                            } else {
+                                int d = showAiMenu();
+                                if (d == 1 || d == 2) { diff = d; ready = true; }
+                                else step = 1;                    // back -> symbol
+                            }
+                        }
+                        if (cancel) continue;
+                        if (WindowShouldClose()) break;
+
                         while (!WindowShouldClose()) {
                             XO xgame(p1, ai);
                             switch (diff) {
@@ -139,37 +170,67 @@ int main() {
                                 case 2: xgame.playGameGUI_ai_hard(); break;
                             }
                             if (WindowShouldClose()) break;
-                            if (showPostGameMenu(p1, ai) == 0) break;
+                            if (showPostGameMenu(p1, ai) == 0) { exitToMain = true; break; }
                         }
-                        break;
                     }
                 }
                 break;
             }
 
             case 2: {
-                int mode = showmenu_c4();
-                if (mode == 0) break;
-                switch (mode) {
-                    case 1: {
-                        if (!getPlayerName_c4(p1, "Player 1")) break;
-                        if (!getPlayerSymbol_c4(p1, p1.getName())) break;
-                        if (!getPlayerName_c4(p2, "Player 2")) break;
+                bool exitToMain = false;
+                while (!exitToMain && !WindowShouldClose()) {
+                    int mode = showmenu_c4();
+                    if (mode != 1 && mode != 2) break;
+
+                    if (mode == 1) {
+                        // Setup: Player 1 name -> Player 1 symbol -> Player 2 name
+                        bool cancel = false;
+                        int step = 0;
+                        while (!cancel && !WindowShouldClose()) {
+                            if (step == 0) {
+                                if (getPlayerName_c4(p1, "Player 1")) step = 1;
+                                else cancel = true;               // back -> game mode menu
+                            } else if (step == 1) {
+                                if (getPlayerSymbol_c4(p1, p1.getName())) step = 2;
+                                else step = 0;                    // back -> Player 1 name
+                            } else {
+                                if (getPlayerName_c4(p2, "Player 2")) break;
+                                else step = 1;                    // back -> symbol
+                            }
+                        }
+                        if (cancel) continue;
+                        if (WindowShouldClose()) break;
+
                         p2.setSymbol(p1.getSymbol() == 'X' ? 'O' : 'X');
                         while (!WindowShouldClose()) {
                             connect4 cgame(p1, p2);
                             cgame.pvp_gui();
                             if (WindowShouldClose()) break;
-                            if (showPostGameMenu_c4(p1, p2) == 0) break;
+                            if (showPostGameMenu_c4(p1, p2) == 0) { exitToMain = true; break; }
                         }
-                        break;
-                    }
-                    case 2: {
-                        if (!getPlayerName_c4(p1, "Player 1")) break;
-                        if (!getPlayerSymbol_c4(p1, p1.getName())) break;
-                        ai.setSymbol(p1.getSymbol() == 'X' ? 'O' : 'X');
-                        int diff = showAiMenu_c4();
-                        if (diff == 0) break;
+                    } else {
+                        // Setup: Player 1 name -> Player 1 symbol -> difficulty
+                        bool cancel = false, ready = false;
+                        int step = 0, diff = 0;
+                        while (!cancel && !ready && !WindowShouldClose()) {
+                            if (step == 0) {
+                                if (getPlayerName_c4(p1, "Player 1")) step = 1;
+                                else cancel = true;               // back -> game mode menu
+                            } else if (step == 1) {
+                                if (getPlayerSymbol_c4(p1, p1.getName())) {
+                                    ai.setSymbol(p1.getSymbol() == 'X' ? 'O' : 'X');
+                                    step = 2;
+                                } else step = 0;                  // back -> Player 1 name
+                            } else {
+                                int d = showAiMenu_c4();
+                                if (d == 1 || d == 2) { diff = d; ready = true; }
+                                else step = 1;                    // back -> symbol
+                            }
+                        }
+                        if (cancel) continue;
+                        if (WindowShouldClose()) break;
+
                         while (!WindowShouldClose()) {
                             connect4 cgame(p1, ai);
                             switch (diff) {
@@ -177,81 +238,130 @@ int main() {
                                 case 2: cgame.ai_hard_gui(); break;
                             }
                             if (WindowShouldClose()) break;
-                            if (showPostGameMenu_c4(p1, ai) == 0) break;
+                            if (showPostGameMenu_c4(p1, ai) == 0) { exitToMain = true; break; }
                         }
-                        break;
                     }
                 }
                 break;
             }
 
             case 3: {
-                int mode = showmenu_snake();
-                if (mode == 0) break;
-                Snake s1;
-                if (!getPlayerName_snake(s1, "")) break;
-                if (!getPlayerColor_snake(s1, "")) break;
-                SnakeGame s_game(s1);
-                switch (mode) {
-                    case 1: {
-                        while (!WindowShouldClose()) {
-                            int r = s_game.Default_mode();
-                            if (r == 0) break;
+                while (!WindowShouldClose()) {
+                    int mode = showmenu_snake();
+                    if (mode != 1 && mode != 2) break;
+
+                    // Setup: name -> color
+                    Snake s1;
+                    bool cancel = false;
+                    int step = 0;
+                    while (!cancel && step < 2 && !WindowShouldClose()) {
+                        if (step == 0) {
+                            if (getPlayerName_snake(s1, "")) step = 1;
+                            else cancel = true;                   // back -> game mode menu
+                        } else {
+                            if (getPlayerColor_snake(s1, "")) step = 2;
+                            else step = 0;                        // back -> name
                         }
-                        break;
                     }
-                    case 2: {
-                        while (!WindowShouldClose()) {
-                            int r1 = s_game.play_gui(1);
-                            if (r1 == 0) break;
-                            if (r1 == -1) continue;
-                            int r2 = s_game.play_gui(2);
-                            if (r2 == 0) break;
-                            if (r2 == -1) continue;
-                            int r3 = s_game.play_gui(3);
-                            if (r3 == 0) break;
+                    if (cancel) continue;
+                    if (WindowShouldClose()) break;
+
+                    SnakeGame s_game(s1);
+                    switch (mode) {
+                        case 1: {
+                            while (!WindowShouldClose()) {
+                                int r = s_game.Default_mode();
+                                if (r == 0) break;
+                            }
                             break;
                         }
-                        break;
+                        case 2: {
+                            while (!WindowShouldClose()) {
+                                int r1 = s_game.play_gui(1);
+                                if (r1 == 0) break;
+                                if (r1 == -1) continue;
+                                int r2 = s_game.play_gui(2);
+                                if (r2 == 0) break;
+                                if (r2 == -1) continue;
+                                int r3 = s_game.play_gui(3);
+                                if (r3 == 0) break;
+                                break;
+                            }
+                            break;
+                        }
                     }
+                    BeginDrawing(); EndDrawing();
+                    break; // game finished -> back to main menu
                 }
-                BeginDrawing(); EndDrawing();
                 break;
             }
 
             case 4: {
-                int mode = showmenu_pong();
-                if (mode == 0) break;
-                Ball b(0, 0, 0, 0, 0);
-                switch (mode) {
-                    case 1: {
-                        if (!getPlayerName_pong(p1, "Player 1 - Controls: W / S")) break;
-                        if (!getPlayerColor_pong(p1)) break;
-                        if (!getPlayerName_pong(p2, "Player 2 - Controls: UP / DOWN")) break;
-                        if (!getPlayerColor_pong(p2)) break;
-                        int t = setThreshold_pong();
-                        if (t == -1) break;
+                bool exitToMain = false;
+                while (!exitToMain && !WindowShouldClose()) {
+                    int mode = showmenu_pong();
+                    if (mode != 1 && mode != 2) break;
+
+                    Ball b(0, 0, 0, 0, 0);
+                    if (mode == 1) {
+                        // Setup: P1 name -> P1 color -> P2 name -> P2 color -> score limit
+                        bool cancel = false;
+                        int step = 0, t = 0;
+                        while (!cancel && step < 5 && !WindowShouldClose()) {
+                            if (step == 0) {
+                                if (getPlayerName_pong(p1, "Player 1 - Controls: W / S")) step = 1;
+                                else cancel = true;               // back -> game mode menu
+                            } else if (step == 1) {
+                                if (getPlayerColor_pong(p1)) step = 2;
+                                else step = 0;                    // back -> P1 name
+                            } else if (step == 2) {
+                                if (getPlayerName_pong(p2, "Player 2 - Controls: UP / DOWN")) step = 3;
+                                else step = 1;                    // back -> P1 color
+                            } else if (step == 3) {
+                                if (getPlayerColor_pong(p2)) step = 4;
+                                else step = 2;                    // back -> P2 name
+                            } else {
+                                int r = setThreshold_pong();
+                                if (r != -1) { t = r; step = 5; }
+                                else step = 3;                    // back -> P2 color
+                            }
+                        }
+                        if (cancel) continue;
+                        if (WindowShouldClose()) break;
+
                         Pong pgame(p1, p2, b, t);
                         while (!WindowShouldClose()) {
                             pgame.playGame_pvp();
                             int r = showPostGame_menu_pong(p1, p2, pgame.getGamesP1(), pgame.getGamesP2());
-                            if (r == 1) break;
+                            if (r == 1) { exitToMain = true; break; }
                         }
-                        break;
-                    }
-                    case 2: {
-                        if (!getPlayerName_pong(p1, "Player - Controls: W / S")) break;
-                        if (!getPlayerColor_pong(p1)) break;
-                        int t = setThreshold_pong();
-                        if (t == -1) break;
+                    } else {
+                        // Setup: P1 name -> P1 color -> score limit
+                        bool cancel = false;
+                        int step = 0, t = 0;
+                        while (!cancel && step < 3 && !WindowShouldClose()) {
+                            if (step == 0) {
+                                if (getPlayerName_pong(p1, "Player - Controls: W / S")) step = 1;
+                                else cancel = true;               // back -> game mode menu
+                            } else if (step == 1) {
+                                if (getPlayerColor_pong(p1)) step = 2;
+                                else step = 0;                    // back -> P1 name
+                            } else {
+                                int r = setThreshold_pong();
+                                if (r != -1) { t = r; step = 3; }
+                                else step = 1;                    // back -> P1 color
+                            }
+                        }
+                        if (cancel) continue;
+                        if (WindowShouldClose()) break;
+
                         p2.setName("AI");
                         Pong pgame(p1, p2, b, t);
                         while (!WindowShouldClose()) {
                             pgame.playGame_ai();
-                            int r = showPostGame_menu_pong(p1,p2,pgame.getGamesP1(),pgame.getGamesP2());
-                            if (r == 1) break;
+                            int r = showPostGame_menu_pong(p1, p2, pgame.getGamesP1(), pgame.getGamesP2());
+                            if (r == 1) { exitToMain = true; break; }
                         }
-                        break;
                     }
                 }
                 BeginDrawing(); EndDrawing();
