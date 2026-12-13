@@ -27,6 +27,18 @@
       "dependsOn": "CMake: Build ArcadeGames",
       "problemMatcher": [],
       "detail": "Rebuilds the game, then launches it"
+    },
+    {
+      "label": "Rebuild & Run (fresh)",
+      "type": "shell",
+      "command": "\"${workspaceFolder}/.vscode/rebuild_run.bat\"",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "detail": "Closes any running game, rebuilds, then launches the fresh exe (use this if changes seem to not appear)"
     }
   ]
 }

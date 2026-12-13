@@ -2,24 +2,33 @@
 #include "player stuff/player.h"
 #include "player stuff/valid_input.h"
 #include <limits>
-void input(char &c){
-    while(true){
-        if(std::cin >> c){
-            std::cin.ignore(1000, '\n');  // clear rest of line here
+void input(char &c)
+{
+    while (true)
+    {
+        if (std::cin >> c)
+        {
+            std::cin.ignore(1000, '\n'); // clear rest of line here
             break;
         }
-        else{
+        else
+        {
             std::cout << "Error: Not a character. Try again." << std::endl;
             std::cin.clear();
             std::cin.ignore(1000, '\n');
         }
     }
 }
-void input(int &i){
-     while(true) {
-        if (std::cin >> i) {
+void input(int &i)
+{
+    while (true)
+    {
+        if (std::cin >> i)
+        {
             break;
-        }else {
+        }
+        else
+        {
             // Input failed (user typed letters, etc.)
             std::cout << "Error: Not a number. Try again." << std::endl;
 
@@ -31,12 +40,17 @@ void input(int &i){
         }
     }
 }
-void input(std::string &s) {
-    while(true){
+void input(std::string &s)
+{
+    while (true)
+    {
         std::getline(std::cin, s);
-        if(s.empty()){
+        if (s.empty())
+        {
             std::cout << "Invalid input. Please enter a non-empty string: ";
-        } else {
+        }
+        else
+        {
             break;
         }
     }

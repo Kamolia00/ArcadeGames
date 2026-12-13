@@ -4,10 +4,11 @@
 #include "raylib.h"
 #include "deque"
 #include "player stuff/player.h"
-class Snake : public Player{
+class Snake : public Player
+{
 private:
-std::deque<Vector2> body; // Deque to store the snake's body segments
-bool isGrowing;
+    std::deque<Vector2> body; // Deque to store the snake's body segments
+    bool isGrowing;
     Vector2 direction;
 
 public:
@@ -21,7 +22,7 @@ public:
 
     bool checkSelfCollision() const;
     Vector2 getHead() const;
-    const std::deque<Vector2>& getBody() const;
+    const std::deque<Vector2> &getBody() const;
     Vector2 getDirection() const;
 
     // draw the snake; if `dead` is true, draw X-eyes at `deathPos` on the head

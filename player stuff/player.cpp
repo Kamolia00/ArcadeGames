@@ -27,7 +27,7 @@ int Player::getScore() const
 }
 void Player::incrementScore()
 {
-   this->score++;
+    this->score++;
 }
 void Player::setName(std::string name)
 {
@@ -39,13 +39,13 @@ void Player::setSymbol(char symbol)
 }
 void Player::validateSymbol()
 {
-  while(getSymbol()!= 'X' && getSymbol()!= 'O')
-  {
-    std::cout<<"Invalid symbol. Please enter 'X' or 'O': ";
-    char s;
-    input(s);
-    setSymbol(s);
-  }     
+    while (getSymbol() != 'X' && getSymbol() != 'O')
+    {
+        std::cout << "Invalid symbol. Please enter 'X' or 'O': ";
+        char s;
+        input(s);
+        setSymbol(s);
+    }
 }
 void Player::setScore(int s) { score = s; }
 void Player::addScore(int points) { score += points; }

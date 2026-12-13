@@ -4,12 +4,13 @@
 #include <string>
 #include <iostream>
 class Player
-{  
-    private:
+{
+private:
     std::string name;
     char symbol;
     int score;
-    public:
+
+public:
     Player();
     Player(std::string name, char symbol);
     std::string getName() const;
@@ -21,5 +22,5 @@ class Player
     void validateSymbol();
     void setScore(int s);
     void addScore(int points);
- };
-#endif 
+};
+#endif
