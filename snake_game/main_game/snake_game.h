@@ -15,6 +15,9 @@ static std::map<std::string, int> leaderboard_default;
     Vector2 food;
     std::vector<Vector2> obstacles;
     void drawLeaderboard(const std::map<std::string, int>& board, int x, int y);
+    void drawLegend(Color foodColor, const char *foodName,
+                    Color obstacleColor, const char *obstacleName,
+                    bool outlineObstacle) const;
 const std::map<std::string, int>& getLeaderboard_default() const;
     const std::map<std::string, int>& getLeaderboard_levels() const;
     void spawnFood();
