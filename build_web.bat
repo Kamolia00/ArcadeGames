@@ -44,6 +44,7 @@ main.cpp ^
 -s USE_GLFW=3 ^
 -s ASYNCIFY ^
 -s TOTAL_MEMORY=67108864 ^
+-s STACK_SIZE=1048576 ^
 -s FORCE_FILESYSTEM=1 ^
 --preload-file assets ^
 --shell-file shell.html ^
