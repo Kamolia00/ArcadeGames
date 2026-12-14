@@ -394,6 +394,10 @@ namespace
             if (IsKeyPressed(KEY_ESCAPE))
                 return 0;
 
+            // Convenience: Enter starts another round, just like the button.
+            if (IsKeyPressed(KEY_ENTER))
+                return 1;
+
             if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
             {
                 Vector2 mouse = GetMousePosition();
