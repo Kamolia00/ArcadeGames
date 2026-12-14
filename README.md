@@ -1,6 +1,6 @@
 # ArcadeGames
 
-A collection of classic arcade games built with C++ and [raylib](https://www.raylib.com/). Includes Tic-Tac-Toe (XO), Connect 4, Snake, and Pong — each playable via a GUI with player-vs-player and player-vs-AI modes.
+A collection of classic arcade games built with C++ and [raylib](https://www.raylib.com/). Includes Tic-Tac-Toe (XO), Connect 4, Snake, Pong, and Tetris — each playable via a GUI with player-vs-player and player-vs-AI modes (Tetris is single-player with high scores).
 
 This is a native desktop app: it runs as a regular Windows executable with no browser or web server required.
 
@@ -12,6 +12,17 @@ This is a native desktop app: it runs as a regular Windows executable with no br
 | **Connect 4** | PvP, AI (easy / hard) |
 | **Snake** | Classic, Timed |
 | **Pong** | PvP, vs AI |
+| **Tetris** | Single player, in-memory high scores |
+
+### Tetris controls
+
+| Key | Action |
+|-----|--------|
+| Left / Right or A / D | Move |
+| Up or W | Rotate |
+| Down or S | Soft drop |
+| P | Pause / resume |
+| Esc | Back to menu |
 
 ## Requirements
 
@@ -64,6 +75,7 @@ ArcadeGamesByKamolia/
 ├── pong/
 │   ├── pong game/            # Pong game logic and ball physics
 │   └── menus/                # Pong menus
+├── tetris/                   # Tetris game logic, menus and high scores
 ├── player stuff/             # Shared player class and input validation
 └── dist/                     # Build output: exe + copied assets (generated)
 ```
