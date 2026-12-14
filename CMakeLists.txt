@@ -23,6 +23,13 @@ add_executable(ArcadeGames
         "pong/pong game/pong.cpp" "pong/pong game/pong.h"
         pong/menus/menu_pong.h
         pong/menus/menu_pong.cpp
+        tetris/block.cpp      tetris/block.h
+        tetris/blocks.cpp     tetris/blocks.h
+        tetris/colors.cpp     tetris/colors.h
+        tetris/game.cpp       tetris/game.h
+        tetris/grid.cpp       tetris/grid.h
+        tetris/position.cpp   tetris/position.h
+        tetris/tetris_game.cpp tetris/tetris_game.h
 )
 
 target_link_libraries(ArcadeGames raylib winmm gdi32 opengl32)

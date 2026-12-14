@@ -12,6 +12,7 @@
 #include "pong/pong game/ball.h"
 #include "pong/menus/menu_pong.h"
 #include <snake_game/main_game/menu_snake.h>
+#include "tetris/tetris_game.h"
 #include "ui/button_helpers.h"
 #include <cstdlib>
 #include <ctime>
@@ -35,6 +36,7 @@ int showmenu_main()
     Rectangle c4_btn = {490, 320, 300, 60};
     Rectangle snake_btn = {490, 390, 300, 60};
     Rectangle pong_btn = {490, 460, 300, 60};
+    Rectangle tetris_btn = {490, 530, 300, 60};
 
     while (!WindowShouldClose())
     {
@@ -74,6 +76,8 @@ int showmenu_main()
                 return 3;
             if (CheckCollisionPointRec(m, pong_btn))
                 return 4;
+            if (CheckCollisionPointRec(m, tetris_btn))
+                return 5;
         }
 
         BeginDrawing();
@@ -92,6 +96,7 @@ int showmenu_main()
         menu_ui::DrawMenuButton(c4_btn, "Connect 4", 25);
         menu_ui::DrawMenuButton(snake_btn, "Snake", 25);
         menu_ui::DrawMenuButton(pong_btn, "Pong", 25);
+        menu_ui::DrawMenuButton(tetris_btn, "Tetris", 25);
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
 
         EndDrawing();
@@ -590,6 +595,13 @@ int main()
             }
             BeginDrawing();
             EndDrawing();
+            break;
+        }
+
+        case 5:
+        {
+            // Tetris has its own start screen and post-game high-score screen.
+            playTetris();
             break;
         }
         }

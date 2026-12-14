@@ -24,6 +24,13 @@ main.cpp ^
 "pong/pong game/pong.cpp" ^
 "pong/pong game/ball.cpp" ^
 "pong/menus/menu_pong.cpp" ^
+"tetris/block.cpp" ^
+"tetris/blocks.cpp" ^
+"tetris/colors.cpp" ^
+"tetris/game.cpp" ^
+"tetris/grid.cpp" ^
+"tetris/position.cpp" ^
+"tetris/tetris_game.cpp" ^
 -Wall ^
 -std=gnu++14 ^
 -D_DEFAULT_SOURCE ^
