@@ -16,6 +16,7 @@ private:
     Rectangle paddle1Rect{};
     Rectangle paddle2Rect{};
     Rectangle aiRect{};
+    int aiDifficulty = 1; // 1 = Easy (tracks ball), 2 = Hard (predicts intercept)
     Ball ball;
     void movePaddel1();
     void movePaddel2();
@@ -27,7 +28,7 @@ public:
     int getAiWins() const;
     void setThreshold(int n);
 
-    Pong(Player &p1, Player &p2, const Ball &ball, int threshold);
+    Pong(Player &p1, Player &p2, const Ball &ball, int threshold, int aiLevel = 1);
     void playGame_pvp();
     void playGame_ai();
 };

@@ -554,10 +554,10 @@ int main()
                 }
                 else
                 {
-                    // Setup: P1 name -> P1 color -> score limit
+                    // Setup: P1 name -> P1 color -> AI difficulty -> score limit
                     bool cancel = false;
-                    int step = 0, t = 0;
-                    while (!cancel && step < 3 && !WindowShouldClose())
+                    int step = 0, t = 0, diff = 1;
+                    while (!cancel && step < 4 && !WindowShouldClose())
                     {
                         if (step == 0)
                         {
@@ -573,16 +573,27 @@ int main()
                             else
                                 step = 0; // back -> P1 name
                         }
+                        else if (step == 2)
+                        {
+                            int d = showAiMenu_pong();
+                            if (d == 1 || d == 2)
+                            {
+                                diff = d;
+                                step = 3;
+                            }
+                            else
+                                step = 1; // back -> P1 color
+                        }
                         else
                         {
                             int r = setThreshold_pong();
                             if (r != -1)
                             {
                                 t = r;
-                                step = 3;
+                                step = 4;
                             }
                             else
-                                step = 1; // back -> P1 color
+                                step = 2; // back -> AI difficulty
                         }
                     }
                     if (cancel)
@@ -591,7 +602,7 @@ int main()
                         break;
 
                     p2.setName("AI");
-                    Pong pgame(p1, p2, b, t);
+                    Pong pgame(p1, p2, b, t, diff);
                     while (!WindowShouldClose())
                     {
                         pgame.playGame_ai();
