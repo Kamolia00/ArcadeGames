@@ -39,6 +39,9 @@ add_executable(ArcadeGames
         tetris/grid.cpp       tetris/grid.h
         tetris/position.cpp   tetris/position.h
         tetris/tetris_game.cpp tetris/tetris_game.h
+        space_invaders/space_invaders.h
+        space_invaders/game.cpp
+        space_invaders/menu.cpp
 )
 
 target_link_libraries(ArcadeGames raylib winmm gdi32 opengl32)

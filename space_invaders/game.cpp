@@ -1,0 +1,1678 @@
+#include "space_invaders/space_invaders.h"
+#include "ui/button_helpers.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+extern bool mutedBGm;
+extern Music bgm;
+extern Rectangle mute_btn;
+
+namespace si
+{
+    namespace
+    {
+        const int SHIP_W = 44;
+        const int SHIP_H = 28;
+        const float SHIP_Y = 584.0f;
+        const int PLAY_LEFT = 25;
+        const int PLAY_RIGHT = FIELD_W - 25;
+        const float PLAYER_SPEED = 430.0f;
+        const float SPEED_BOOST_MULT = 1.65f;
+        const float FIRE_COOLDOWN = 0.32f;
+        const float PLAYER_LASER_SPEED = 520.0f;
+        const int OBSTACLE_Y = 462;
+        const int BOSS_MAX_HP = 60;
+        const float POWERUP_FALL_SPEED = 150.0f;
+        const int POWERUP_SIZE = 38;
+
+        const Rectangle BACK_BTN = {20, 20, 110, 40};
+        const Rectangle PAUSE_BTN = {145, 20, 110, 40};
+
+        // 3x3 block shield shape from the reference Space Invaders project.
+        const int OBSTACLE_PATTERN[13][23] = {
+            {0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0},
+            {0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0},
+            {0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0},
+            {0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1}};
+
+        const LevelConfig LEVELS[MAX_LEVEL] = {
+            // level, name, shields, rows, cols, speed, drop, fireInterval, laserSpeed, drop%, mysteryMin, mysteryMax, armored, boss
+            // The first two levels are warm-ups: the formation holds position
+            // (speed 0), and only starts marching from level 3 onwards.
+            {1, "PATROL DUTY", 3, 5, 11, 0.0f, 0.0f, 0.95f, 240.0f, 14, 11.0f, 19.0f, false, false},
+            {2, "TWO SHIELDS", 2, 5, 11, 0.0f, 0.0f, 0.85f, 260.0f, 15, 10.0f, 17.0f, false, false},
+            {3, "LAST SHIELD", 1, 5, 11, 88.0f, 15.0f, 0.58f, 290.0f, 16, 9.0f, 15.0f, true, false},
+            {4, "NO SHIELDS", 0, 6, 11, 100.0f, 16.0f, 0.46f, 310.0f, 17, 8.0f, 14.0f, true, false},
+            {5, "BOSS LEVEL", 2, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 22, 9.0f, 15.0f, true, true}};
+
+        // 11x7 ship silhouette (the reference spaceship sprite downsampled to
+        // its 4x4 pixel units). Drawn in white and tinted with the chosen
+        // ship colour so every menu colour works cleanly.
+        const int SHIP_PATTERN[7][11] = {
+            {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0},
+            {0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0},
+            {0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}};
+
+        Font gRetroFont = {};
+        int gRetroFontState = 0; // 0 = not tried, 1 = failed, 2 = loaded
+
+        void UpdateGameMusic()
+        {
+            if (!IsMusicValid(bgm))
+                return;
+            UpdateMusicStream(bgm);
+            if (mutedBGm)
+                PauseMusicStream(bgm);
+            else
+                ResumeMusicStream(bgm);
+        }
+
+        int ClampInt(int value, int lo, int hi)
+        {
+            return value < lo ? lo : (value > hi ? hi : value);
+        }
+    } // namespace
+
+    Font &GetRetroFont()
+    {
+        if (gRetroFontState == 0)
+        {
+            gRetroFont = LoadFontEx("assets/space_invaders/monogram.ttf", 64, 0, 0);
+            if (IsFontValid(gRetroFont))
+            {
+                SetTextureFilter(gRetroFont.texture, TEXTURE_FILTER_POINT);
+                gRetroFontState = 2;
+            }
+            else
+            {
+                gRetroFontState = 1;
+            }
+        }
+        return gRetroFont;
+    }
+
+    bool HasRetroFont()
+    {
+        GetRetroFont();
+        return gRetroFontState == 2;
+    }
+
+    void UnloadRetroFont()
+    {
+        if (gRetroFontState == 2 && IsFontValid(gRetroFont))
+            UnloadFont(gRetroFont);
+        gRetroFont = {};
+        gRetroFontState = 0;
+    }
+
+    void DrawRetro(const char *text, float x, float y, float size, Color color, float spacing)
+    {
+        if (HasRetroFont())
+            DrawTextEx(gRetroFont, text, {x, y}, size, spacing, color);
+        else
+            DrawText(text, (int)x, (int)y, (int)size, color);
+    }
+
+    Vector2 MeasureRetro(const char *text, float size, float spacing)
+    {
+        if (HasRetroFont())
+            return MeasureTextEx(gRetroFont, text, size, spacing);
+        return {(float)MeasureText(text, (int)size), size};
+    }
+
+    void DrawShip(float x, float y, float unit, Color color)
+    {
+        for (int row = 0; row < 7; row++)
+        {
+            for (int col = 0; col < 11; col++)
+            {
+                if (SHIP_PATTERN[row][col])
+                {
+                    DrawRectangle((int)(x + col * unit), (int)(y + row * unit),
+                                  (int)ceilf(unit), (int)ceilf(unit), color);
+                }
+            }
+        }
+    }
+
+    const char *PowerUpName(PowerUpType type)
+    {
+        switch (type)
+        {
+        case PowerUpType::DoubleDamage:
+            return "2X DAMAGE";
+        case PowerUpType::DoubleShot:
+            return "DOUBLE SHOT";
+        case PowerUpType::SpeedBoost:
+            return "SPEED BOOST";
+        default:
+            return "";
+        }
+    }
+
+    const char *PowerUpShort(PowerUpType type)
+    {
+        switch (type)
+        {
+        case PowerUpType::DoubleDamage:
+            return "2X";
+        case PowerUpType::DoubleShot:
+            return "2B";
+        case PowerUpType::SpeedBoost:
+            return ">>";
+        default:
+            return "";
+        }
+    }
+
+    const char *PowerUpDescription(PowerUpType type)
+    {
+        switch (type)
+        {
+        case PowerUpType::DoubleDamage:
+            return "Double laser damage";
+        case PowerUpType::DoubleShot:
+            return "Fire two lasers";
+        case PowerUpType::SpeedBoost:
+            return "Move ship faster";
+        default:
+            return "";
+        }
+    }
+
+    Color PowerUpColor(PowerUpType type)
+    {
+        switch (type)
+        {
+        case PowerUpType::DoubleDamage:
+            return orangeRed;
+        case PowerUpType::DoubleShot:
+            return alienBlue;
+        case PowerUpType::SpeedBoost:
+            return cyan;
+        default:
+            return yellow;
+        }
+    }
+
+    const LevelConfig &GetLevelConfig(int level)
+    {
+        return LEVELS[ClampInt(level - 1, 0, MAX_LEVEL - 1)];
+    }
+
+    Game::Game(const std::string &playerName, Color shipColor)
+        : playerName(playerName), shipColor(shipColor), texturesLoaded(false), currentLevel(1), cfg(&LEVELS[0]),
+          lives(3), score(0), highScore(0), playerX(0), playerY(SHIP_Y), fireCooldown(0), invulnTimer(0),
+          alienDirection(1), initialAlienCount(0), alienFireTimer(1.0f), elapsedTime(0), mysterySpeed(0),
+          mysteryTimer(0), mysteryAlive(false), bossActive(false), bossHp(0), bossMaxHp(BOSS_MAX_HP), bossDir(1),
+          bossFireTimer(1.5f), bossHitFlash(0), bossBob(0), bossPhase(0), introTimer(0), endPhase(0),
+          endTimer(0), hitFlashScreen(0), paused(false)
+    {
+        for (int i = 0; i < 3; i++)
+            powerTimers[i] = 0.0f;
+        for (int i = 0; i < 4; i++)
+            soundsLoaded[i] = false;
+        for (int i = 0; i < 3; i++)
+            alienTex[i] = {};
+        mysteryTex = {};
+        shootSound = {};
+        explosionSound = {};
+        powerupSound = {};
+        clearSound = {};
+        mysteryPos = {0, 0};
+        bossPos = {0, 0};
+
+        LoadAssets();
+    }
+
+    Game::~Game()
+    {
+        UnloadAssets();
+    }
+
+    void Game::LoadAssets()
+    {
+        alienTex[0] = LoadTexture("assets/space_invaders/alien_1.png");
+        alienTex[1] = LoadTexture("assets/space_invaders/alien_2.png");
+        alienTex[2] = LoadTexture("assets/space_invaders/alien_3.png");
+        mysteryTex = LoadTexture("assets/space_invaders/mystery.png");
+        texturesLoaded = alienTex[0].id != 0 && alienTex[1].id != 0 &&
+                         alienTex[2].id != 0 && mysteryTex.id != 0;
+
+        if (IsAudioDeviceReady())
+        {
+            shootSound = LoadSound("assets/sounds/space_laser.ogg");
+            explosionSound = LoadSound("assets/sounds/space_explosion.ogg");
+            powerupSound = LoadSound("assets/sounds/eat.ogg");
+            clearSound = LoadSound("assets/sounds/tetris_clear.mp3");
+            soundsLoaded[0] = IsSoundValid(shootSound);
+            soundsLoaded[1] = IsSoundValid(explosionSound);
+            soundsLoaded[2] = IsSoundValid(powerupSound);
+            soundsLoaded[3] = IsSoundValid(clearSound);
+        }
+    }
+
+    void Game::UnloadAssets()
+    {
+        if (texturesLoaded)
+        {
+            for (int i = 0; i < 3; i++)
+                UnloadTexture(alienTex[i]);
+            UnloadTexture(mysteryTex);
+        }
+        if (soundsLoaded[0])
+            UnloadSound(shootSound);
+        if (soundsLoaded[1])
+            UnloadSound(explosionSound);
+        if (soundsLoaded[2])
+            UnloadSound(powerupSound);
+        if (soundsLoaded[3])
+            UnloadSound(clearSound);
+    }
+
+    void Game::PlaySfx(int index, float volume)
+    {
+        if (mutedBGm || index < 0 || index >= 4 || !soundsLoaded[index])
+            return;
+        switch (index)
+        {
+        case 0:
+            SetSoundVolume(shootSound, volume);
+            PlaySound(shootSound);
+            break;
+        case 1:
+            SetSoundVolume(explosionSound, volume);
+            PlaySound(explosionSound);
+            break;
+        case 2:
+            SetSoundVolume(powerupSound, volume);
+            PlaySound(powerupSound);
+            break;
+        case 3:
+            SetSoundVolume(clearSound, volume);
+            PlaySound(clearSound);
+            break;
+        }
+    }
+
+    int Game::AlienWidth(int type) const
+    {
+        int idx = ClampInt(type - 1, 0, 2);
+        if (alienTex[idx].id != 0 && alienTex[idx].width > 0)
+            return alienTex[idx].width;
+        static const int fallback[3] = {38, 44, 41};
+        return fallback[idx];
+    }
+
+    int Game::AlienHeight(int type) const
+    {
+        int idx = ClampInt(type - 1, 0, 2);
+        if (alienTex[idx].id != 0 && alienTex[idx].height > 0)
+            return alienTex[idx].height;
+        static const int fallback[3] = {34, 34, 40};
+        return fallback[idx];
+    }
+
+    Rectangle Game::AlienRect(const Alien &a) const
+    {
+        return {a.position.x, a.position.y, (float)AlienWidth(a.type), (float)AlienHeight(a.type)};
+    }
+
+    Rectangle Game::BossRect() const
+    {
+        return {bossPos.x, bossPos.y, AlienWidth(3) * 2.5f, AlienHeight(3) * 2.5f};
+    }
+
+    Rectangle Game::MinionRect(const Minion &m) const
+    {
+        return {m.pos.x, m.pos.y, (float)AlienWidth(1), (float)AlienHeight(1)};
+    }
+
+    Rectangle Game::PowerUpRect(const PowerUp &p) const
+    {
+        return {p.pos.x, p.pos.y, (float)POWERUP_SIZE, (float)POWERUP_SIZE};
+    }
+
+    int Game::BossPhaseForHp() const
+    {
+        if (bossHp <= bossMaxHp / 3)
+            return 2;
+        if (bossHp <= (bossMaxHp * 2) / 3)
+            return 1;
+        return 0;
+    }
+
+    float Game::CurrentAlienSpeed() const
+    {
+        if (initialAlienCount <= 0)
+            return cfg->alienSpeed;
+        int alive = 0;
+        for (const auto &a : aliens)
+            if (a.alive)
+                alive++;
+        float cleared = 1.0f - (float)alive / (float)initialAlienCount;
+        return cfg->alienSpeed * (1.0f + 1.8f * cleared);
+    }
+
+    // Same easter egg as Snake: a player named "kamolia" scores x50.
+    int Game::ScoreMultiplier() const
+    {
+        std::string lower = playerName;
+        std::transform(lower.begin(), lower.end(), lower.begin(),
+                       [](unsigned char c)
+                       { return (char)std::tolower(c); });
+        return lower == "kamolia" ? 50 : 1;
+    }
+
+    void Game::ResetLevel(int level, int &scoreRef, int startingHigh)
+    {
+        currentLevel = level;
+        cfg = &GetLevelConfig(level);
+        lives = 3;
+        score = scoreRef;
+        highScore = std::max(startingHigh, score);
+
+        playerX = (FIELD_W - SHIP_W) / 2.0f;
+        playerY = SHIP_Y;
+        fireCooldown = 0.0f;
+        invulnTimer = 0.0f;
+        for (int i = 0; i < 3; i++)
+            powerTimers[i] = 0.0f;
+
+        aliens.clear();
+        playerLasers.clear();
+        enemyLasers.clear();
+        obstacles.clear();
+        powerups.clear();
+        particles.clear();
+        floatingTexts.clear();
+        minions.clear();
+
+        alienDirection = 1;
+        initialAlienCount = 0;
+        alienFireTimer = 1.0f;
+        elapsedTime = 0.0f;
+
+        mysteryPos = {0, 0};
+        mysterySpeed = 0.0f;
+        mysteryAlive = false;
+        mysteryTimer = cfg->mysteryMin * 0.55f;
+
+        bossActive = false;
+        bossPos = {0, 0};
+        bossHp = 0;
+        bossMaxHp = BOSS_MAX_HP;
+        bossDir = 1.0f;
+        bossFireTimer = 1.4f;
+        bossHitFlash = 0.0f;
+        bossBob = 0.0f;
+        bossPhase = 0;
+
+        introTimer = 1.2f;
+        endPhase = 0;
+        endTimer = 0.0f;
+        hitFlashScreen = 0.0f;
+        paused = false;
+
+        // Shields: level 1 = 3, level 2 = 2, level 3 = 1, level 4 = 0,
+        // boss level = 2.
+        int shieldCount = cfg->shields;
+        if (shieldCount > 0)
+        {
+            const float block = 3.0f;
+            const float obstacleW = 23 * block;
+            float gap = (FIELD_W - shieldCount * obstacleW) / (shieldCount + 1);
+            for (int i = 0; i < shieldCount; i++)
+            {
+                Obstacle obstacle;
+                obstacle.position = {gap + i * (obstacleW + gap), (float)OBSTACLE_Y};
+                for (int row = 0; row < 13; row++)
+                {
+                    for (int col = 0; col < 23; col++)
+                    {
+                        if (OBSTACLE_PATTERN[row][col])
+                        {
+                            obstacle.blocks.push_back({obstacle.position.x + col * block,
+                                                       obstacle.position.y + row * block});
+                        }
+                    }
+                }
+                obstacles.push_back(obstacle);
+            }
+        }
+
+        if (cfg->bossLevel)
+        {
+            bossActive = true;
+            bossHp = bossMaxHp;
+            Vector2 size = {AlienWidth(3) * 2.5f, AlienHeight(3) * 2.5f};
+            bossPos = {(FIELD_W - size.x) / 2.0f, 112.0f};
+        }
+        else
+        {
+            int rows = cfg->rows;
+            int cols = cfg->cols;
+            const float spacingX = 54.0f;
+            float span = (cols - 1) * spacingX + 44.0f;
+            float startX = (FIELD_W - span) / 2.0f;
+            float startY = rows >= 6 ? 94.0f : 102.0f;
+            // Levels 1 and 2 are stationary, so bring their formation a bit
+            // further down the playfield instead of leaving a large gap.
+            if (currentLevel <= 2)
+                startY += 34.0f;
+            float spacingY = rows >= 6 ? 47.0f : 50.0f;
+
+            for (int row = 0; row < rows; row++)
+            {
+                for (int col = 0; col < cols; col++)
+                {
+                    int type = (row == 0) ? 3 : (row <= rows / 2 ? 2 : 1);
+                    Alien alien;
+                    alien.type = type;
+                    alien.col = col;
+                    alien.row = row;
+                    alien.position = {startX + col * spacingX, startY + row * spacingY};
+                    alien.hp = (cfg->armored && (type == 2 || type == 3)) ? 2 : 1;
+                    alien.maxHp = alien.hp;
+                    alien.alive = true;
+                    alien.hitFlash = 0.0f;
+                    aliens.push_back(alien);
+                }
+            }
+            initialAlienCount = (int)aliens.size();
+        }
+    }
+
+    LevelOutcome Game::runLevel(int level, int &scoreRef, int startingHighScore)
+    {
+        ResetLevel(level, scoreRef, startingHighScore);
+        LevelOutcome outcome = LevelOutcome::ExitToMenu;
+
+        while (!WindowShouldClose())
+        {
+            UpdateGameMusic();
+
+            bool togglePause = IsKeyPressed(KEY_P);
+            if (IsKeyPressed(KEY_ESCAPE))
+            {
+                outcome = LevelOutcome::ExitToMenu;
+                break;
+            }
+
+            if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
+            {
+                Vector2 mouse = GetMousePosition();
+                if (CheckCollisionPointRec(mouse, mute_btn))
+                    mutedBGm = !mutedBGm;
+                if (CheckCollisionPointRec(mouse, BACK_BTN))
+                {
+                    outcome = LevelOutcome::ExitToMenu;
+                    break;
+                }
+                if (CheckCollisionPointRec(mouse, PAUSE_BTN) && endPhase == 0)
+                    togglePause = !togglePause;
+            }
+
+            if (togglePause && endPhase == 0)
+                paused = !paused;
+
+            float dt = GetFrameTime();
+            if (dt > 0.05f)
+                dt = 0.05f;
+
+            if (!paused)
+            {
+                if (introTimer > 0.0f)
+                    introTimer -= dt;
+                else
+                    Update(dt);
+            }
+
+            if (endPhase != 0 && endTimer <= 0.0f)
+            {
+                outcome = (endPhase == 1) ? LevelOutcome::LevelComplete : LevelOutcome::GameOver;
+                break;
+            }
+
+            BeginDrawing();
+            Draw();
+            EndDrawing();
+        }
+
+        if (WindowShouldClose())
+            outcome = LevelOutcome::ExitToMenu;
+
+        scoreRef = score;
+        return outcome;
+    }
+
+    void Game::Update(float dt)
+    {
+        elapsedTime += dt;
+        if (hitFlashScreen > 0.0f)
+            hitFlashScreen -= dt;
+
+        if (endPhase != 0)
+        {
+            endTimer -= dt;
+            UpdateParticles(dt);
+            return;
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            if (powerTimers[i] > 0.0f)
+            {
+                powerTimers[i] -= dt;
+                if (powerTimers[i] < 0.0f)
+                    powerTimers[i] = 0.0f;
+            }
+        }
+
+        UpdatePlayer(dt);
+        UpdatePowerUps(dt);
+        if (endPhase != 0)
+            return;
+
+        UpdateAliens(dt);
+        if (endPhase != 0)
+            return;
+
+        UpdateBoss(dt);
+        UpdateMinions(dt);
+        UpdateEnemyShooting(dt);
+        UpdateMystery(dt);
+
+        UpdateLasers(dt);
+        CheckCollisions();
+        if (endPhase != 0)
+            return;
+
+        UpdateParticles(dt);
+
+        if (cfg->bossLevel)
+        {
+            if (!bossActive)
+                TriggerLevelClear();
+        }
+        else
+        {
+            bool anyAlive = false;
+            for (const auto &a : aliens)
+            {
+                if (a.alive)
+                {
+                    anyAlive = true;
+                    break;
+                }
+            }
+            if (!anyAlive)
+                TriggerLevelClear();
+        }
+    }
+
+    void Game::UpdatePlayer(float dt)
+    {
+        bool left = IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A);
+        bool right = IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D);
+        float speed = PLAYER_SPEED * (powerTimers[(int)PowerUpType::SpeedBoost] > 0.0f ? SPEED_BOOST_MULT : 1.0f);
+
+        if (left && !right)
+            playerX -= speed * dt;
+        if (right && !left)
+            playerX += speed * dt;
+        playerX = std::max((float)PLAY_LEFT, std::min((float)(PLAY_RIGHT - SHIP_W), playerX));
+
+        if (invulnTimer > 0.0f)
+            invulnTimer -= dt;
+        if (fireCooldown > 0.0f)
+            fireCooldown -= dt;
+
+        if ((IsKeyDown(KEY_W) || IsKeyDown(KEY_SPACE)) && fireCooldown <= 0.0f)
+            FirePlayerLaser();
+    }
+
+    void Game::FirePlayerLaser()
+    {
+        int damage = powerTimers[(int)PowerUpType::DoubleDamage] > 0.0f ? 2 : 1;
+        float cx = playerX + SHIP_W / 2.0f;
+        float y = playerY - 10.0f;
+
+        auto spawn = [&](float x)
+        {
+            Laser laser;
+            laser.pos = {x, y};
+            laser.vel = {0.0f, -PLAYER_LASER_SPEED};
+            laser.damage = damage;
+            laser.fromPlayer = true;
+            laser.active = true;
+            playerLasers.push_back(laser);
+        };
+
+        if (powerTimers[(int)PowerUpType::DoubleShot] > 0.0f)
+        {
+            spawn(cx - 11.0f);
+            spawn(cx + 11.0f);
+        }
+        else
+        {
+            spawn(cx);
+        }
+
+        fireCooldown = FIRE_COOLDOWN;
+        PlaySfx(0, 0.55f);
+    }
+
+    void Game::UpdateAliens(float dt)
+    {
+        if (aliens.empty())
+            return;
+
+        // Levels 1 and 2: aliens stay put (they still flash when hit).
+        if (cfg->alienSpeed <= 0.0f)
+        {
+            for (auto &a : aliens)
+                if (a.hitFlash > 0.0f)
+                    a.hitFlash -= dt;
+            return;
+        }
+
+        float speed = CurrentAlienSpeed();
+        float minX = 1e9f;
+        float maxX = -1e9f;
+
+        for (auto &a : aliens)
+        {
+            if (!a.alive)
+                continue;
+            if (a.hitFlash > 0.0f)
+                a.hitFlash -= dt;
+            a.position.x += alienDirection * speed * dt;
+            minX = std::min(minX, a.position.x);
+            maxX = std::max(maxX, a.position.x + AlienWidth(a.type));
+        }
+
+        bool hitEdge = (alienDirection > 0 && maxX >= PLAY_RIGHT) ||
+                       (alienDirection < 0 && minX <= PLAY_LEFT);
+        if (hitEdge)
+        {
+            float overshoot = alienDirection > 0 ? (maxX - PLAY_RIGHT) : (PLAY_LEFT - minX);
+            for (auto &a : aliens)
+                if (a.alive)
+                    a.position.x -= alienDirection * overshoot;
+            alienDirection *= -1;
+            MoveAliensDown(cfg->alienDrop);
+        }
+    }
+
+    void Game::MoveAliensDown(float dy)
+    {
+        for (auto &a : aliens)
+        {
+            if (!a.alive)
+                continue;
+            a.position.y += dy;
+            if (a.position.y + AlienHeight(a.type) >= 604.0f)
+            {
+                TriggerGameOver();
+                return;
+            }
+        }
+    }
+
+    void Game::UpdateBoss(float dt)
+    {
+        if (!bossActive)
+            return;
+
+        if (bossHitFlash > 0.0f)
+            bossHitFlash -= dt;
+
+        int phase = BossPhaseForHp();
+        if (phase > bossPhase)
+        {
+            bossPhase = phase;
+            // Escort minions appear at each phase change.
+            for (int i = 0; i < 2; i++)
+            {
+                Minion m;
+                float w = (float)AlienWidth(1);
+                m.pos = {i == 0 ? 70.0f : (FIELD_W - 70.0f - w), 0.0f};
+                m.baseY = 142.0f + i * 16.0f;
+                m.pos.y = m.baseY;
+                m.hp = 2;
+                m.maxHp = 2;
+                m.dir = i == 0 ? 1.0f : -1.0f;
+                m.speed = 115.0f + phase * 15.0f;
+                m.fireTimer = 1.1f + i * 0.45f;
+                m.hitFlash = 0.0f;
+                m.wobble = i * 1.7f;
+                m.alive = true;
+                minions.push_back(m);
+            }
+            // Guaranteed power-up drop when the boss changes phase.
+            Rectangle br = BossRect();
+            SpawnPowerUp({br.x + br.width / 2.0f, br.y + br.height / 2.0f}, -1);
+        }
+
+        float speed = 85.0f + phase * 28.0f;
+        Rectangle br = BossRect();
+        bossPos.x += bossDir * speed * dt;
+        float leftLimit = 40.0f;
+        float rightLimit = FIELD_W - 40.0f - br.width;
+        if (bossPos.x <= leftLimit)
+        {
+            bossPos.x = leftLimit;
+            bossDir = 1.0f;
+        }
+        else if (bossPos.x >= rightLimit)
+        {
+            bossPos.x = rightLimit;
+            bossDir = -1.0f;
+        }
+
+        bossBob += dt;
+        bossPos.y = 112.0f + sinf(bossBob * 1.6f) * 8.0f;
+
+        bossFireTimer -= dt;
+        if (bossFireTimer <= 0.0f)
+        {
+            Rectangle current = BossRect();
+            Vector2 origin = {current.x + current.width / 2.0f, current.y + current.height - 12.0f};
+            Vector2 target = {playerX + SHIP_W / 2.0f, playerY + 6.0f};
+            float baseAngle = atan2f(target.y - origin.y, target.x - origin.x);
+            int shots = phase == 0 ? 1 : (phase == 1 ? 3 : 5);
+            float spread = 0.24f;
+            float bulletSpeed = 250.0f + phase * 25.0f;
+            for (int i = 0; i < shots; i++)
+            {
+                float angle = baseAngle + (i - (shots - 1) / 2.0f) * spread;
+                Vector2 vel = {cosf(angle) * bulletSpeed, sinf(angle) * bulletSpeed};
+                SpawnEnemyLaser(origin, vel);
+            }
+            bossFireTimer = phase == 0 ? 0.95f : (phase == 1 ? 0.82f : 0.70f);
+            PlaySfx(0, 0.25f);
+        }
+    }
+
+    void Game::UpdateMinions(float dt)
+    {
+        for (auto &m : minions)
+        {
+            if (!m.alive)
+                continue;
+            if (m.hitFlash > 0.0f)
+                m.hitFlash -= dt;
+
+            float w = (float)AlienWidth(1);
+            m.wobble += dt * 3.0f;
+            m.pos.x += m.dir * m.speed * dt;
+            if (m.pos.x <= PLAY_LEFT)
+            {
+                m.pos.x = PLAY_LEFT;
+                m.dir = 1.0f;
+            }
+            else if (m.pos.x + w >= PLAY_RIGHT)
+            {
+                m.pos.x = PLAY_RIGHT - w;
+                m.dir = -1.0f;
+            }
+            m.pos.y = m.baseY + sinf(m.wobble) * 10.0f;
+
+            m.fireTimer -= dt;
+            if (m.fireTimer <= 0.0f)
+            {
+                SpawnEnemyLaser({m.pos.x + w / 2.0f, m.pos.y + AlienHeight(1)},
+                                {0.0f, 235.0f + bossPhase * 15.0f});
+                m.fireTimer = 1.85f - bossPhase * 0.2f + GetRandomValue(0, 40) / 100.0f;
+            }
+        }
+    }
+
+    void Game::UpdateEnemyShooting(float dt)
+    {
+        if (cfg->bossLevel || aliens.empty())
+            return;
+
+        alienFireTimer -= dt;
+        if (alienFireTimer > 0.0f)
+            return;
+
+        std::vector<int> bottomIdx(cfg->cols > 0 ? cfg->cols : 11, -1);
+        for (size_t i = 0; i < aliens.size(); i++)
+        {
+            const Alien &a = aliens[i];
+            if (!a.alive)
+                continue;
+            int col = ClampInt(a.col, 0, (int)bottomIdx.size() - 1);
+            if (bottomIdx[col] == -1 || a.position.y > aliens[bottomIdx[col]].position.y)
+                bottomIdx[col] = (int)i;
+        }
+
+        std::vector<int> candidates;
+        for (int idx : bottomIdx)
+            if (idx >= 0)
+                candidates.push_back(idx);
+
+        if (!candidates.empty())
+        {
+            int chosen = candidates[GetRandomValue(0, (int)candidates.size() - 1)];
+            const Alien &shooter = aliens[chosen];
+            Vector2 pos = {shooter.position.x + AlienWidth(shooter.type) / 2.0f,
+                           shooter.position.y + AlienHeight(shooter.type)};
+            SpawnEnemyLaser(pos, {0.0f, cfg->enemyLaserSpeed});
+            PlaySfx(0, 0.18f);
+        }
+
+        alienFireTimer = cfg->alienFireInterval * (0.78f + GetRandomValue(0, 50) / 100.0f);
+        if (alienFireTimer < 0.2f)
+            alienFireTimer = 0.2f;
+    }
+
+    void Game::UpdateMystery(float dt)
+    {
+        float w = mysteryTex.id != 0 ? (float)mysteryTex.width : 58.0f;
+        if (mysteryAlive)
+        {
+            mysteryPos.x += mysterySpeed * dt;
+            if (mysterySpeed > 0.0f && mysteryPos.x > FIELD_W - 25.0f)
+                mysteryAlive = false;
+            else if (mysterySpeed < 0.0f && mysteryPos.x + w < 25.0f)
+                mysteryAlive = false;
+            return;
+        }
+
+        mysteryTimer -= dt;
+        if (mysteryTimer <= 0.0f)
+        {
+            mysteryAlive = true;
+            mysteryPos.y = 92.0f;
+            if (GetRandomValue(0, 1) == 0)
+            {
+                mysteryPos.x = 25.0f;
+                mysterySpeed = 150.0f;
+            }
+            else
+            {
+                mysteryPos.x = FIELD_W - 25.0f - w;
+                mysterySpeed = -150.0f;
+            }
+            mysteryTimer = cfg->mysteryMin + GetRandomValue(0, 100) / 100.0f * (cfg->mysteryMax - cfg->mysteryMin);
+        }
+    }
+
+    void Game::SpawnEnemyLaser(Vector2 pos, Vector2 vel)
+    {
+        Laser laser;
+        laser.pos = pos;
+        laser.vel = vel;
+        laser.damage = 1;
+        laser.fromPlayer = false;
+        laser.active = true;
+        enemyLasers.push_back(laser);
+    }
+
+    void Game::UpdateLasers(float dt)
+    {
+        for (auto &laser : playerLasers)
+        {
+            if (!laser.active)
+                continue;
+            laser.pos.x += laser.vel.x * dt;
+            laser.pos.y += laser.vel.y * dt;
+            if (laser.pos.y < 82.0f)
+                laser.active = false;
+        }
+
+        for (auto &laser : enemyLasers)
+        {
+            if (!laser.active)
+                continue;
+            laser.pos.x += laser.vel.x * dt;
+            laser.pos.y += laser.vel.y * dt;
+            if (laser.pos.y > BOTTOM_BAR_Y + 12.0f || laser.pos.y < 82.0f ||
+                laser.pos.x < -10.0f || laser.pos.x > FIELD_W + 10.0f)
+                laser.active = false;
+        }
+    }
+
+    void Game::SpawnPowerUp(Vector2 center, int forcedType)
+    {
+        int type = forcedType >= 0 ? forcedType : GetRandomValue(0, (int)PowerUpType::Count - 1);
+        PowerUp p;
+        p.type = (PowerUpType)ClampInt(type, 0, (int)PowerUpType::Count - 1);
+        p.pos.x = center.x - POWERUP_SIZE / 2.0f;
+        p.pos.y = center.y - POWERUP_SIZE / 2.0f;
+        p.pos.x = std::max(28.0f, std::min((float)(FIELD_W - 28 - POWERUP_SIZE), p.pos.x));
+        p.pos.y = std::max(88.0f, p.pos.y);
+        p.active = true;
+        p.phase = elapsedTime;
+        powerups.push_back(p);
+    }
+
+    void Game::UpdatePowerUps(float dt)
+    {
+        Rectangle shipRect = {playerX, playerY, (float)SHIP_W, (float)SHIP_H};
+        for (auto &p : powerups)
+        {
+            if (!p.active)
+                continue;
+            p.pos.y += POWERUP_FALL_SPEED * dt;
+            if (p.pos.y > BOTTOM_BAR_Y + 10.0f)
+            {
+                p.active = false;
+                continue;
+            }
+            if (CheckCollisionRecs(PowerUpRect(p), shipRect))
+            {
+                p.active = false;
+                int idx = (int)p.type;
+                powerTimers[idx] = POWERUP_DURATION;
+                AddFloatingText({playerX + SHIP_W / 2.0f, playerY - 16.0f},
+                                TextFormat("%s!", PowerUpName(p.type)), PowerUpColor(p.type));
+                SpawnExplosion({p.pos.x + POWERUP_SIZE / 2.0f, p.pos.y + POWERUP_SIZE / 2.0f},
+                               PowerUpColor(p.type), 10, 130.0f);
+                PlaySfx(2, 0.8f);
+            }
+        }
+
+        powerups.erase(std::remove_if(powerups.begin(), powerups.end(),
+                                      [](const PowerUp &p)
+                                      { return !p.active; }),
+                       powerups.end());
+    }
+
+    void Game::UpdateParticles(float dt)
+    {
+        for (auto &p : particles)
+        {
+            p.pos.x += p.vel.x * dt;
+            p.pos.y += p.vel.y * dt;
+            p.vel.y += 160.0f * dt;
+            p.life -= dt;
+        }
+        particles.erase(std::remove_if(particles.begin(), particles.end(),
+                                       [](const Particle &p)
+                                       { return p.life <= 0.0f; }),
+                        particles.end());
+
+        for (auto &t : floatingTexts)
+        {
+            t.pos.y -= 28.0f * dt;
+            t.life -= dt;
+        }
+        floatingTexts.erase(std::remove_if(floatingTexts.begin(), floatingTexts.end(),
+                                           [](const FloatingText &t)
+                                           { return t.life <= 0.0f; }),
+                            floatingTexts.end());
+    }
+
+    void Game::SpawnExplosion(Vector2 center, Color color, int count, float speed)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Particle p;
+            float angle = GetRandomValue(0, 360) * DEG2RAD;
+            float s = speed * (0.35f + GetRandomValue(0, 100) / 160.0f);
+            p.pos = center;
+            p.vel = {cosf(angle) * s, sinf(angle) * s};
+            p.color = (GetRandomValue(0, 3) == 0) ? WHITE : color;
+            p.size = (float)GetRandomValue(2, 5);
+            p.maxLife = 0.35f + GetRandomValue(0, 30) / 100.0f;
+            p.life = p.maxLife;
+            particles.push_back(p);
+        }
+    }
+
+    void Game::AddFloatingText(Vector2 pos, const char *text, Color color)
+    {
+        FloatingText t;
+        t.pos = pos;
+        t.text = text;
+        t.color = color;
+        t.maxLife = 1.1f;
+        t.life = t.maxLife;
+        floatingTexts.push_back(t);
+    }
+
+    void Game::DamageAlien(size_t index, int damage)
+    {
+        if (index >= aliens.size() || !aliens[index].alive)
+            return;
+        Alien &a = aliens[index];
+        a.hp -= damage;
+        a.hitFlash = 0.12f;
+        if (a.hp <= 0)
+            KillAlien(index);
+        else
+            SpawnExplosion({a.position.x + AlienWidth(a.type) / 2.0f, a.position.y + AlienHeight(a.type) / 2.0f},
+                           WHITE, 4, 90.0f);
+    }
+
+    void Game::KillAlien(size_t index)
+    {
+        Alien &a = aliens[index];
+        if (!a.alive)
+            return;
+        a.alive = false;
+
+        int points = a.type == 1 ? 100 : (a.type == 2 ? 200 : 300);
+        score += points * ScoreMultiplier();
+        if (score > highScore)
+            highScore = score;
+
+        Vector2 center = {a.position.x + AlienWidth(a.type) / 2.0f,
+                          a.position.y + AlienHeight(a.type) / 2.0f};
+        Color color = a.type == 1 ? alienBlue : yellow;
+        SpawnExplosion(center, color, 14, 210.0f);
+        PlaySfx(1, 0.5f);
+
+        if (GetRandomValue(1, 100) <= cfg->dropPercent)
+            SpawnPowerUp(center, -1);
+    }
+
+    void Game::DamageBoss(int damage)
+    {
+        if (!bossActive)
+            return;
+        bossHp -= damage;
+        bossHitFlash = 0.1f;
+        Rectangle br = BossRect();
+        Vector2 hit = {br.x + br.width / 2.0f, br.y + br.height / 2.0f};
+        SpawnExplosion(hit, orangeRed, 3, 100.0f);
+
+        if (bossHp <= 0)
+        {
+            bossHp = 0;
+            bossActive = false;
+            int gained = 2000 * ScoreMultiplier();
+            score += gained;
+            if (score > highScore)
+                highScore = score;
+            SpawnExplosion(hit, orangeRed, 60, 320.0f);
+            SpawnExplosion(hit, yellow, 40, 240.0f);
+            AddFloatingText({FIELD_W / 2.0f, 280.0f}, TextFormat("+%d", gained), yellow);
+            PlaySfx(1, 1.0f);
+            for (auto &m : minions)
+            {
+                if (m.alive)
+                {
+                    m.alive = false;
+                    Rectangle mr = MinionRect(m);
+                    SpawnExplosion({mr.x + mr.width / 2.0f, mr.y + mr.height / 2.0f}, alienBlue, 12, 180.0f);
+                }
+            }
+            for (auto &laser : enemyLasers)
+                laser.active = false;
+            TriggerLevelClear();
+        }
+    }
+
+    void Game::DamageMinion(size_t index, int damage)
+    {
+        if (index >= minions.size() || !minions[index].alive)
+            return;
+        Minion &m = minions[index];
+        m.hp -= damage;
+        m.hitFlash = 0.12f;
+        if (m.hp > 0)
+            return;
+
+        m.alive = false;
+        score += 150 * ScoreMultiplier();
+        if (score > highScore)
+            highScore = score;
+        Rectangle mr = MinionRect(m);
+        Vector2 center = {mr.x + mr.width / 2.0f, mr.y + mr.height / 2.0f};
+        SpawnExplosion(center, alienBlue, 12, 190.0f);
+        PlaySfx(1, 0.5f);
+        if (GetRandomValue(1, 100) <= 20)
+            SpawnPowerUp(center, -1);
+    }
+
+    void Game::HitPlayer()
+    {
+        if (endPhase != 0)
+            return;
+        lives--;
+        Vector2 center = {playerX + SHIP_W / 2.0f, playerY + SHIP_H / 2.0f};
+        SpawnExplosion(center, shipColor, 20, 240.0f);
+        PlaySfx(1, 0.9f);
+        hitFlashScreen = 0.25f;
+        for (auto &laser : enemyLasers)
+            laser.active = false;
+
+        if (lives <= 0)
+        {
+            lives = 0;
+            TriggerGameOver();
+        }
+        else
+        {
+            invulnTimer = 2.0f;
+        }
+    }
+
+    void Game::TriggerGameOver()
+    {
+        if (endPhase != 0)
+            return;
+        endPhase = 2;
+        endTimer = 1.5f;
+        for (auto &laser : enemyLasers)
+            laser.active = false;
+    }
+
+    void Game::TriggerLevelClear()
+    {
+        if (endPhase != 0)
+            return;
+        endPhase = 1;
+        endTimer = 1.3f;
+        for (auto &laser : enemyLasers)
+            laser.active = false;
+        PlaySfx(3, 0.8f);
+    }
+
+    void Game::CheckCollisions()
+    {
+        Rectangle shipRect = {playerX, playerY, (float)SHIP_W, (float)SHIP_H};
+        auto laserRect = [](const Laser &l) -> Rectangle
+        {
+            return {l.pos.x - 2.0f, l.pos.y - 7.5f, 4.0f, 15.0f};
+        };
+
+        // Player lasers.
+        for (auto &laser : playerLasers)
+        {
+            if (!laser.active)
+                continue;
+            Rectangle lr = laserRect(laser);
+            bool consumed = false;
+
+            for (size_t i = 0; i < aliens.size() && !consumed; i++)
+            {
+                if (aliens[i].alive && CheckCollisionRecs(lr, AlienRect(aliens[i])))
+                {
+                    laser.active = false;
+                    consumed = true;
+                    DamageAlien(i, laser.damage);
+                }
+            }
+            if (consumed)
+                continue;
+
+            for (size_t i = 0; i < minions.size() && !consumed; i++)
+            {
+                if (minions[i].alive && CheckCollisionRecs(lr, MinionRect(minions[i])))
+                {
+                    laser.active = false;
+                    consumed = true;
+                    DamageMinion(i, laser.damage);
+                }
+            }
+            if (consumed)
+                continue;
+
+            if (bossActive && CheckCollisionRecs(lr, BossRect()))
+            {
+                laser.active = false;
+                DamageBoss(laser.damage);
+                continue;
+            }
+
+            float mw = mysteryTex.id != 0 ? (float)mysteryTex.width : 58.0f;
+            if (mysteryAlive && CheckCollisionRecs(lr, {mysteryPos.x, mysteryPos.y, mw, 25.0f}))
+            {
+                laser.active = false;
+                mysteryAlive = false;
+                int gained = 500 * ScoreMultiplier();
+                score += gained;
+                if (score > highScore)
+                    highScore = score;
+                Vector2 center = {mysteryPos.x + mw / 2.0f, mysteryPos.y + 12.0f};
+                SpawnExplosion(center, orangeRed, 26, 250.0f);
+                AddFloatingText({center.x, center.y + 20.0f}, TextFormat("+%d", gained), yellow);
+                SpawnPowerUp(center, -1);
+                PlaySfx(1, 0.7f);
+                continue;
+            }
+
+            // Player lasers pass straight through the shields: shields only
+            // stop enemy fire (handled below) and are crushed by aliens.
+        }
+
+        // Enemy lasers vs player and shields.
+        for (auto &laser : enemyLasers)
+        {
+            if (!laser.active)
+                continue;
+            Rectangle lr = laserRect(laser);
+            if (CheckCollisionRecs(lr, shipRect))
+            {
+                laser.active = false;
+                if (invulnTimer <= 0.0f && endPhase == 0)
+                    HitPlayer();
+                if (endPhase != 0)
+                    return;
+                continue;
+            }
+
+            for (auto &obstacle : obstacles)
+            {
+                bool hitBlock = false;
+                for (auto it = obstacle.blocks.begin(); it != obstacle.blocks.end();)
+                {
+                    Rectangle br = {it->x, it->y, 3.0f, 3.0f};
+                    if (CheckCollisionRecs(lr, br))
+                    {
+                        SpawnExplosion({br.x + 1.5f, br.y + 1.5f}, orangeRed, 3, 70.0f);
+                        it = obstacle.blocks.erase(it);
+                        hitBlock = true;
+                        break;
+                    }
+                    ++it;
+                }
+                if (hitBlock)
+                {
+                    laser.active = false;
+                    break;
+                }
+            }
+        }
+
+        // Aliens crush shields and end the game if they reach the player.
+        for (auto &a : aliens)
+        {
+            if (!a.alive)
+                continue;
+            Rectangle ar = AlienRect(a);
+            if (CheckCollisionRecs(ar, shipRect) || ar.y + ar.height >= 604.0f)
+            {
+                TriggerGameOver();
+                return;
+            }
+            if (ar.y + ar.height < OBSTACLE_Y - 2.0f)
+                continue;
+            for (auto &obstacle : obstacles)
+            {
+                for (auto it = obstacle.blocks.begin(); it != obstacle.blocks.end();)
+                {
+                    Rectangle br = {it->x, it->y, 3.0f, 3.0f};
+                    if (CheckCollisionRecs(ar, br))
+                        it = obstacle.blocks.erase(it);
+                    else
+                        ++it;
+                }
+            }
+        }
+
+        // Clean up inactive lasers.
+        playerLasers.erase(std::remove_if(playerLasers.begin(), playerLasers.end(),
+                                          [](const Laser &l)
+                                          { return !l.active; }),
+                           playerLasers.end());
+        enemyLasers.erase(std::remove_if(enemyLasers.begin(), enemyLasers.end(),
+                                         [](const Laser &l)
+                                         { return !l.active; }),
+                          enemyLasers.end());
+    }
+
+    void Game::Draw()
+    {
+        ClearBackground(bgGrey);
+        DrawPlayfieldFrame();
+        DrawWorld();
+        DrawLeftPanel();
+        DrawRightPanel();
+        if (paused)
+            DrawPauseOverlay();
+        if (introTimer > 0.0f && endPhase == 0)
+            DrawIntroOverlay();
+        if (endPhase != 0)
+            DrawEndOverlay();
+        if (hitFlashScreen > 0.0f)
+        {
+            float alpha = 0.30f * (hitFlashScreen / 0.25f);
+            DrawRectangle(FIELD_X, 0, FIELD_W, WINDOW_H, Fade(orangeRed, alpha));
+        }
+
+        menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
+    }
+
+    void Game::DrawPlayfieldFrame()
+    {
+        DrawRectangleRoundedLinesEx({(float)(FIELD_X + BORDER_TOP), (float)BORDER_TOP,
+                                     (float)BORDER_SIZE, (float)BORDER_SIZE},
+                                    0.06f, 12, 2.0f, yellow);
+        DrawLineEx({(float)(FIELD_X + 25), (float)BOTTOM_BAR_Y},
+                   {(float)(FIELD_X + FIELD_W - 25), (float)BOTTOM_BAR_Y}, 3.0f, yellow);
+
+        // Top HUD.
+        DrawRetro("SCORE", (float)(FIELD_X + 25), 18.0f, 24.0f, yellow);
+        std::string scoreText = TextFormat("%05d", score);
+        DrawRetro(scoreText.c_str(), (float)(FIELD_X + 25), 44.0f, 28.0f, yellow);
+
+        const char *highLabel = "HIGH-SCORE";
+        Vector2 hl = MeasureRetro(highLabel, 24.0f);
+        DrawRetro(highLabel, FIELD_X + FIELD_W - 25 - hl.x, 18.0f, 24.0f, yellow);
+        std::string highText = TextFormat("%05d", std::max(highScore, score));
+        Vector2 hv = MeasureRetro(highText.c_str(), 28.0f);
+        DrawRetro(highText.c_str(), FIELD_X + FIELD_W - 25 - hv.x, 44.0f, 28.0f, yellow);
+
+        if (cfg->bossLevel && bossActive)
+        {
+            const float barX = FIELD_X + 210.0f;
+            const float barY = 78.0f;
+            const float barW = 300.0f;
+            const float barH = 10.0f;
+            DrawRetro("BOSS", FIELD_X + 152.0f, 70.0f, 20.0f, orangeRed);
+            DrawRectangleRec({barX, barY, barW, barH}, {60, 28, 22, 255});
+            float ratio = bossMaxHp > 0 ? (float)bossHp / (float)bossMaxHp : 0.0f;
+            DrawRectangleRec({barX, barY, barW * ratio, barH}, orangeRed);
+            DrawRectangleLinesEx({barX, barY, barW, barH}, 1.5f, yellow);
+        }
+
+        // Bottom bar: remaining lives + level number.
+        for (int i = 0; i < lives; i++)
+            DrawShip((float)(FIELD_X + 25 + i * 44), (float)(BOTTOM_BAR_Y + 16), 3.0f, shipColor);
+
+        std::string levelText = TextFormat("LEVEL %02d", currentLevel);
+        Vector2 lv = MeasureRetro(levelText.c_str(), 28.0f);
+        DrawRetro(levelText.c_str(), FIELD_X + FIELD_W - 25 - lv.x, (float)(BOTTOM_BAR_Y + 12), 28.0f, yellow);
+    }
+
+    void Game::DrawWorld()
+    {
+        // Shields.
+        for (const auto &obstacle : obstacles)
+            for (const auto &b : obstacle.blocks)
+                DrawRectangle((int)(FIELD_X + b.x), (int)b.y, 3, 3, yellow);
+
+        // Aliens.
+        for (const auto &a : aliens)
+        {
+            if (!a.alive)
+                continue;
+            Rectangle r = AlienRect(a);
+            if (texturesLoaded)
+            {
+                Color tint = WHITE;
+                if (a.hitFlash <= 0.0f && a.hp < a.maxHp)
+                    tint = {160, 160, 160, 255};
+                DrawTextureV(alienTex[a.type - 1], {FIELD_X + a.position.x, a.position.y}, tint);
+            }
+            else
+            {
+                Color c = a.type == 1 ? alienBlue : (a.type == 2 ? yellow : orangeRed);
+                DrawRectangleRec({FIELD_X + r.x, r.y, r.width, r.height}, c);
+            }
+        }
+
+        // Boss.
+        if (bossActive)
+        {
+            Rectangle br = BossRect();
+            if (texturesLoaded)
+            {
+                Color tint = bossHitFlash > 0.0f ? WHITE : orangeRed;
+                DrawTexturePro(alienTex[2], {0, 0, (float)alienTex[2].width, (float)alienTex[2].height},
+                               {FIELD_X + br.x, br.y, br.width, br.height}, {0, 0}, 0.0f, tint);
+            }
+            else
+            {
+                DrawRectangleRec({FIELD_X + br.x, br.y, br.width, br.height}, orangeRed);
+            }
+            DrawRectangleLinesEx({FIELD_X + br.x - 4, br.y - 4, br.width + 8, br.height + 8},
+                                 1.5f, Fade(yellow, 0.35f + 0.25f * sinf(elapsedTime * 4.0f)));
+        }
+
+        // Boss escort minions.
+        for (const auto &m : minions)
+        {
+            if (!m.alive)
+                continue;
+            Rectangle mr = MinionRect(m);
+            if (texturesLoaded)
+            {
+                Color tint = (m.hitFlash <= 0.0f && m.hp < m.maxHp) ? Color{160, 160, 160, 255} : WHITE;
+                DrawTextureV(alienTex[0], {FIELD_X + mr.x, mr.y}, tint);
+            }
+            else
+            {
+                DrawRectangleRec({FIELD_X + mr.x, mr.y, mr.width, mr.height}, alienBlue);
+            }
+        }
+
+        // Mystery ship.
+        if (mysteryAlive)
+        {
+            if (mysteryTex.id != 0)
+                DrawTextureV(mysteryTex, {FIELD_X + mysteryPos.x, mysteryPos.y}, WHITE);
+            else
+                DrawRectangle((int)(FIELD_X + mysteryPos.x), (int)mysteryPos.y, 58, 25, orangeRed);
+        }
+
+        // Power-ups.
+        for (const auto &p : powerups)
+        {
+            if (!p.active)
+                continue;
+            Color c = PowerUpColor(p.type);
+            Rectangle r = {FIELD_X + p.pos.x, p.pos.y, (float)POWERUP_SIZE, (float)POWERUP_SIZE};
+            DrawRectangleRounded(r, 0.28f, 8, c);
+            DrawRectangleRoundedLinesEx(r, 0.28f, 8, 2.0f, WHITE);
+            float pulse = 0.45f + 0.35f * sinf(elapsedTime * 6.0f + p.phase);
+            DrawRectangleRoundedLinesEx({r.x - 3, r.y - 3, r.width + 6, r.height + 6},
+                                        0.30f, 8, 1.5f, Fade(c, pulse));
+            const char *shortLabel = PowerUpShort(p.type);
+            Vector2 ts = MeasureRetro(shortLabel, 20.0f);
+            Color textColor = (p.type == PowerUpType::SpeedBoost) ? bgGrey : WHITE;
+            DrawRetro(shortLabel, r.x + (r.width - ts.x) / 2.0f, r.y + (r.height - ts.y) / 2.0f - 1.0f,
+                      20.0f, textColor);
+        }
+
+        // Lasers.
+        for (const auto &laser : playerLasers)
+        {
+            if (!laser.active)
+                continue;
+            float angle = atan2f(laser.vel.y, laser.vel.x) * RAD2DEG + 90.0f;
+            DrawRectanglePro({FIELD_X + laser.pos.x, laser.pos.y, 4.0f, 15.0f}, {2.0f, 7.5f}, angle, yellow);
+        }
+        for (const auto &laser : enemyLasers)
+        {
+            if (!laser.active)
+                continue;
+            float angle = atan2f(laser.vel.y, laser.vel.x) * RAD2DEG + 90.0f;
+            DrawRectanglePro({FIELD_X + laser.pos.x, laser.pos.y, 4.0f, 15.0f}, {2.0f, 7.5f}, angle, orangeRed);
+        }
+
+        // Player ship.
+        if (endPhase != 2)
+        {
+            bool visible = invulnTimer <= 0.0f || fmod(invulnTimer * 10.0f, 2.0f) < 1.1f;
+            if (visible)
+                DrawShip(FIELD_X + playerX, playerY, 4.0f, shipColor);
+        }
+
+        // Particles.
+        for (const auto &p : particles)
+        {
+            float t = p.maxLife > 0.0f ? p.life / p.maxLife : 0.0f;
+            DrawCircleV({FIELD_X + p.pos.x, p.pos.y}, p.size * t, Fade(p.color, t));
+        }
+
+        // Floating texts.
+        for (const auto &t : floatingTexts)
+        {
+            float ratio = t.maxLife > 0.0f ? t.life / t.maxLife : 0.0f;
+            Vector2 ts = MeasureRetro(t.text.c_str(), 20.0f);
+            DrawRetro(t.text.c_str(), FIELD_X + t.pos.x - ts.x / 2.0f, t.pos.y, 20.0f,
+                      Fade(t.color, ratio));
+        }
+    }
+
+    void Game::DrawLeftPanel()
+    {
+        menu_ui::DrawMenuButton(BACK_BTN, "Back", 20);
+        menu_ui::DrawMenuButton(PAUSE_BTN, paused ? "Resume" : "Pause", 20);
+
+        const char *title1 = "SPACE";
+        const char *title2 = "INVADERS";
+        Vector2 m1 = MeasureRetro(title1, 38.0f);
+        Vector2 m2 = MeasureRetro(title2, 38.0f);
+        DrawRetro(title1, 20 + (240 - m1.x) / 2.0f, 84.0f, 38.0f, yellow);
+        DrawRetro(title2, 20 + (240 - m2.x) / 2.0f, 124.0f, 38.0f, yellow);
+
+        DrawText("Controls", 36, 196, 24, uiAccent);
+        DrawText("Left/Right or A/D: Move", 28, 236, 17, LIGHTGRAY);
+        DrawText("W or Space: Shoot", 28, 266, 17, LIGHTGRAY);
+        DrawText("P: Pause / Resume", 28, 296, 17, LIGHTGRAY);
+        DrawText("Esc: Back to menu", 28, 326, 17, LIGHTGRAY);
+
+        DrawText("PILOT", 36, 382, 20, uiAccent);
+        DrawShip(36.0f, 418.0f, 2.5f, shipColor);
+        DrawText(playerName.c_str(), 82, 422, 20, WHITE);
+
+        DrawText(TextFormat("Level %d of %d", currentLevel, MAX_LEVEL), 36, 468, 18, LIGHTGRAY);
+        DrawText(cfg->name, 36, 494, 16, GRAY);
+        if (ScoreMultiplier() > 1)
+            DrawText(TextFormat("x%d score bonus!", ScoreMultiplier()), 36, 522, 16, yellow);
+    }
+
+    void Game::DrawRightPanel()
+    {
+        const int px = 1020;
+        const int pw = 240;
+
+        const char *title = "POWER-UPS";
+        Vector2 tw = MeasureRetro(title, 24.0f);
+        DrawRetro(title, px + (pw - tw.x) / 2.0f, 24.0f, 24.0f, yellow);
+
+        for (int i = 0; i < (int)PowerUpType::Count; i++)
+        {
+            PowerUpType type = (PowerUpType)i;
+            Color c = PowerUpColor(type);
+            bool active = powerTimers[i] > 0.0f;
+            int bx = px;
+            int by = 62 + i * 104;
+            int bw = pw;
+            int bh = 94;
+
+            DrawRectangleRounded({(float)bx, (float)by, (float)bw, (float)bh}, 0.12f, 8, {38, 38, 34, 255});
+            DrawRectangleRoundedLinesEx({(float)bx, (float)by, (float)bw, (float)bh}, 0.12f, 8, 2.0f,
+                                        active ? c : Color{85, 85, 75, 255});
+
+            Rectangle icon = {(float)(bx + 14), (float)(by + 14), 44.0f, 44.0f};
+            DrawRectangleRounded(icon, 0.25f, 8, active ? c : Fade(c, 0.45f));
+            const char *shortLabel = PowerUpShort(type);
+            Vector2 ts = MeasureRetro(shortLabel, 20.0f);
+            Color labelColor = (type == PowerUpType::SpeedBoost) ? bgGrey : WHITE;
+            if (!active)
+                labelColor = Fade(labelColor, 0.55f);
+            DrawRetro(shortLabel, icon.x + (icon.width - ts.x) / 2.0f, icon.y + (icon.height - ts.y) / 2.0f - 1.0f,
+                      20.0f, labelColor);
+
+            DrawText(PowerUpName(type), bx + 68, by + 10, 18, active ? WHITE : LIGHTGRAY);
+            DrawText(PowerUpDescription(type), bx + 68, by + 34, 14, GRAY);
+
+            Rectangle barBg = {(float)(bx + 68), (float)(by + 58), 156.0f, 7.0f};
+            DrawRectangleRec(barBg, {24, 24, 22, 255});
+            if (active)
+            {
+                float ratio = std::max(0.0f, std::min(1.0f, powerTimers[i] / POWERUP_DURATION));
+                DrawRectangleRec({barBg.x, barBg.y, barBg.width * ratio, barBg.height}, c);
+                DrawText(TextFormat("%.1fs left", powerTimers[i]), bx + 68, by + 69, 14, c);
+            }
+            else
+            {
+                DrawText("INACTIVE", bx + 68, by + 69, 14, {110, 110, 100, 255});
+            }
+        }
+
+        int aliveCount = 0;
+        for (const auto &a : aliens)
+            if (a.alive)
+                aliveCount++;
+
+        const char *missionTitle = "MISSION";
+        Vector2 mw = MeasureRetro(missionTitle, 22.0f);
+        DrawRetro(missionTitle, px + (pw - mw.x) / 2.0f, 392.0f, 22.0f, yellow);
+        DrawText(cfg->bossLevel ? "Destroy the boss!" : "Clear all aliens!",
+                 px + 36, 426, 20, WHITE);
+        if (cfg->bossLevel)
+            DrawText(TextFormat("Boss HP: %d / %d", bossHp, bossMaxHp), px + 36, 456, 17, LIGHTGRAY);
+        else
+            DrawText(TextFormat("Aliens left: %d", aliveCount), px + 36, 456, 17, LIGHTGRAY);
+
+        DrawText("Mystery ship = 500 pts", px + 24, 506, 16, LIGHTGRAY);
+        DrawText("It always drops a power-up", px + 24, 528, 15, GRAY);
+        DrawText("Kill aliens to make random", px + 24, 572, 15, GRAY);
+        DrawText("drops fall - catch them!", px + 24, 594, 15, GRAY);
+    }
+
+    void Game::DrawPauseOverlay()
+    {
+        DrawRectangle(FIELD_X + 12, 12, 696, 676, Fade(BLACK, 0.65f));
+        const char *title = "PAUSED";
+        Vector2 tw = MeasureRetro(title, 46.0f);
+        DrawRetro(title, FIELD_X + (FIELD_W - tw.x) / 2.0f, 286.0f, 46.0f, yellow);
+        const char *hint = "Press P or Resume";
+        int hw = MeasureText(hint, 20);
+        DrawText(hint, FIELD_X + (FIELD_W - hw) / 2, 356, 20, LIGHTGRAY);
+        const char *hint2 = "Esc / Back for menu";
+        int hw2 = MeasureText(hint2, 18);
+        DrawText(hint2, FIELD_X + (FIELD_W - hw2) / 2, 388, 18, GRAY);
+    }
+
+    void Game::DrawIntroOverlay()
+    {
+        DrawRectangle(FIELD_X + 12, 12, 696, 676, Fade(bgGrey, 0.62f));
+        std::string title = TextFormat("LEVEL %02d", currentLevel);
+        Vector2 tw = MeasureRetro(title.c_str(), 54.0f);
+        DrawRetro(title.c_str(), FIELD_X + (FIELD_W - tw.x) / 2.0f, 286.0f, 54.0f, yellow);
+
+        const char *sub = cfg->bossLevel ? "WARNING: BOSS INCOMING!" : cfg->name;
+        Vector2 sw = MeasureRetro(sub, 26.0f);
+        DrawRetro(sub, FIELD_X + (FIELD_W - sw.x) / 2.0f, 360.0f, 26.0f,
+                  cfg->bossLevel ? orangeRed : WHITE);
+
+        const char *ready = cfg->bossLevel ? "Brace yourself..." : "Get ready...";
+        Vector2 rw = MeasureRetro(ready, 20.0f);
+        DrawRetro(ready, FIELD_X + (FIELD_W - rw.x) / 2.0f, 404.0f, 20.0f, LIGHTGRAY);
+    }
+
+    void Game::DrawEndOverlay()
+    {
+        DrawRectangle(FIELD_X + 12, 12, 696, 676, Fade(bgGrey, 0.62f));
+        const char *text = endPhase == 1 ? "LEVEL CLEARED!" : "GAME OVER";
+        Color color = endPhase == 1 ? yellow : orangeRed;
+        Vector2 tw = MeasureRetro(text, 46.0f);
+        DrawRetro(text, FIELD_X + (FIELD_W - tw.x) / 2.0f, 300.0f, 46.0f, color);
+        if (endPhase == 2)
+        {
+            const char *sub = "No lives left";
+            Vector2 sw = MeasureRetro(sub, 20.0f);
+            DrawRetro(sub, FIELD_X + (FIELD_W - sw.x) / 2.0f, 366.0f, 20.0f, LIGHTGRAY);
+        }
+    }
+} // namespace si
