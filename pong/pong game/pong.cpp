@@ -66,9 +66,10 @@ namespace
     }
 }
 
-Pong::Pong(Player &p1, Player &p2, const Ball &ball, int threshold) : p1(p1), p2(p2), ball(ball)
+Pong::Pong(Player &p1, Player &p2, const Ball &ball, int threshold, int aiLevel) : p1(p1), p2(p2), ball(ball)
 {
     setThreshold(threshold);
+    aiDifficulty = aiLevel;
     ai.setName("AI");
     gamesP1 = 0;
     gamesP2 = 0;
@@ -94,14 +95,48 @@ void Pong::moveAi()
 {
     // Matches the player's paddle speed (8.0).
     float paddleSpeed = 8.0f;
-    if (ball.getY() < aiRect.y + aiRect.height / 2)
+    const float aiCenter = aiRect.y + aiRect.height / 2.0f;
+
+    if (aiDifficulty == 2)
     {
-        aiRect.y -= paddleSpeed;
+        // Hard: predict where the ball crosses the AI paddle's X, reflecting
+        // off the top and bottom walls, then move toward that intercept Y.
+        float targetY = ball.getY();
+        if (ball.getSpeedX() > 0)
+        {
+            const float radius = (float)ball.getRadius();
+            const float minY = pong_field::kY + radius;
+            const float maxY = pong_field::kBottom - radius;
+            const float targetX = aiRect.x - radius;
+            const float time = (targetX - ball.getX()) / (float)ball.getSpeedX();
+            if (time > 0.0f)
+            {
+                float y = ball.getY() + ball.getSpeedY() * time;
+                const float span = maxY - minY;
+                if (span > 0.0f)
+                {
+                    float rel = fmodf(y - minY, 2.0f * span);
+                    if (rel < 0.0f)
+                        rel += 2.0f * span;
+                    y = minY + (rel <= span ? rel : 2.0f * span - rel);
+                }
+                targetY = y;
+            }
+        }
+        if (targetY < aiCenter - 2.0f)
+            aiRect.y -= paddleSpeed;
+        else if (targetY > aiCenter + 2.0f)
+            aiRect.y += paddleSpeed;
     }
-    if (ball.getY() >= aiRect.y + aiRect.height / 2)
+    else
     {
-        aiRect.y += paddleSpeed;
+        // Easy: original movement, follows the ball's current Y.
+        if (ball.getY() < aiCenter)
+            aiRect.y -= paddleSpeed;
+        if (ball.getY() >= aiCenter)
+            aiRect.y += paddleSpeed;
     }
+
     if (aiRect.y < pong_field::kY)
         aiRect.y = pong_field::kY;
     if (aiRect.y + aiRect.height >= pong_field::kBottom)

@@ -69,6 +69,66 @@ int showmenu_pong()
     }
     return 0;
 }
+int showAiMenu_pong()
+{
+    Rectangle easy_btn = {490, 250, 300, 60};
+    Rectangle hard_btn = {490, 350, 300, 60};
+    Rectangle back_btn = {490, 450, 300, 60};
+    // wait one frame to clear mouse state from previous menu to avoid skipping the menu
+    BeginDrawing();
+    EndDrawing();
+    while (!WindowShouldClose())
+    {
+        UpdateMusicStream(bgm);
+        if (mutedBGm)
+            PauseMusicStream(bgm);
+        else
+            ResumeMusicStream(bgm);
+        for (int i = 0; i < STAR_COUNT; i++)
+        {
+            starY[i] -= starSpeed[i];
+            if (starY[i] < 0)
+            {
+                starY[i] = 720;
+                starX[i] = rand() % 1280;
+            }
+        }
+        rocketX += rocketSpeed;
+        rocketY -= rocketSpeed * 0.4f;
+        if (rocketX > 1400)
+        {
+            rocketX = -60;
+            rocketY = 600;
+        }
+        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
+        {
+            Vector2 mousePos = GetMousePosition();
+            if (CheckCollisionPointRec(mousePos, mute_btn))
+                mutedBGm = !mutedBGm;
+            if (CheckCollisionPointRec(mousePos, easy_btn))
+                return 1;
+            if (CheckCollisionPointRec(mousePos, hard_btn))
+                return 2;
+            if (CheckCollisionPointRec(mousePos, back_btn))
+                return 0;
+        }
+        BeginDrawing();
+        ClearBackground({20, 20, 40, 255});
+        for (int i = 0; i < STAR_COUNT; i++)
+            DrawCircle(starX[i], starY[i], starSize[i], {255, 255, 255, 180});
+        DrawRectanglePro({rocketX, rocketY, 40, 20}, {20, 10}, -25.0f, DARKGRAY);
+        DrawTriangle({rocketX + 28, rocketY - 8}, {rocketX + 28, rocketY + 8}, {rocketX + 48, rocketY}, RED);
+        DrawTriangle({rocketX - 10, rocketY - 5}, {rocketX - 10, rocketY + 5}, {rocketX - 25, rocketY}, ORANGE);
+        DrawCircle(rocketX + 10, rocketY, 5, SKYBLUE);
+        DrawText("Choose Difficulty", 480, 140, 40, WHITE);
+        menu_ui::DrawMenuButton(easy_btn, "Easy", 25);
+        menu_ui::DrawMenuButton(hard_btn, "Hard", 25);
+        menu_ui::DrawMenuButton(back_btn, "Back", 25);
+        menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
+        EndDrawing();
+    }
+    return 0;
+}
 bool getPlayerName_pong(Player &p, const std::string prompt)
 {
     std::string name = "";
