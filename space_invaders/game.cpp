@@ -27,6 +27,7 @@ namespace si
         const float PLAYER_LASER_SPEED = 520.0f;
         const int OBSTACLE_Y = 462;
         const int BOSS_MAX_HP = 60;
+        const int BOSS_MINION_CAP = 5;
         const float POWERUP_FALL_SPEED = 150.0f;
         const int POWERUP_SIZE = 38;
 
@@ -53,11 +54,11 @@ namespace si
             // level, name, shields, rows, cols, speed, drop, fireInterval, laserSpeed, drop%, mysteryMin, mysteryMax, armored, boss
             // The first two levels are warm-ups: the formation holds position
             // (speed 0), and only starts marching from level 3 onwards.
-            {1, "PATROL DUTY", 3, 5, 11, 0.0f, 0.0f, 0.95f, 240.0f, 14, 11.0f, 19.0f, false, false},
-            {2, "TWO SHIELDS", 2, 5, 11, 0.0f, 0.0f, 0.85f, 260.0f, 15, 10.0f, 17.0f, false, false},
-            {3, "LAST SHIELD", 1, 5, 11, 88.0f, 15.0f, 0.58f, 290.0f, 16, 9.0f, 15.0f, true, false},
-            {4, "NO SHIELDS", 0, 6, 11, 100.0f, 16.0f, 0.46f, 310.0f, 17, 8.0f, 14.0f, true, false},
-            {5, "BOSS LEVEL", 2, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 22, 9.0f, 15.0f, true, true}};
+            {1, "PATROL DUTY", 3, 5, 11, 0.0f, 0.0f, 1.05f, 220.0f, 16, 11.0f, 19.0f, false, false},
+            {2, "TWO SHIELDS", 2, 5, 11, 0.0f, 0.0f, 0.95f, 230.0f, 18, 10.0f, 17.0f, false, false},
+            {3, "LAST SHIELD", 1, 5, 11, 42.0f, 8.0f, 1.05f, 235.0f, 18, 10.0f, 17.0f, true, false},
+            {4, "NO SHIELDS", 0, 6, 11, 50.0f, 10.0f, 0.95f, 250.0f, 20, 9.0f, 16.0f, true, false},
+            {5, "BOSS LEVEL", 2, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 25, 9.0f, 15.0f, true, true}};
 
         // 11x7 ship silhouette (the reference spaceship sprite downsampled to
         // its 4x4 pixel units). Drawn in white and tinted with the chosen
@@ -163,6 +164,10 @@ namespace si
             return "DOUBLE SHOT";
         case PowerUpType::SpeedBoost:
             return "SPEED BOOST";
+        case PowerUpType::ExtraLife:
+            return "EXTRA LIFE";
+        case PowerUpType::Shield:
+            return "SHIELD";
         default:
             return "";
         }
@@ -178,6 +183,10 @@ namespace si
             return "2B";
         case PowerUpType::SpeedBoost:
             return ">>";
+        case PowerUpType::ExtraLife:
+            return "1UP";
+        case PowerUpType::Shield:
+            return "SH";
         default:
             return "";
         }
@@ -193,6 +202,10 @@ namespace si
             return "Fire two lasers";
         case PowerUpType::SpeedBoost:
             return "Move ship faster";
+        case PowerUpType::ExtraLife:
+            return "At 1 life: +1 ship";
+        case PowerUpType::Shield:
+            return "Temporary force field";
         default:
             return "";
         }
@@ -208,6 +221,10 @@ namespace si
             return alienBlue;
         case PowerUpType::SpeedBoost:
             return cyan;
+        case PowerUpType::ExtraLife:
+            return GREEN;
+        case PowerUpType::Shield:
+            return SKYBLUE;
         default:
             return yellow;
         }
@@ -221,9 +238,10 @@ namespace si
     Game::Game(const std::string &playerName, Color shipColor)
         : playerName(playerName), shipColor(shipColor), texturesLoaded(false), currentLevel(1), cfg(&LEVELS[0]),
           lives(3), score(0), highScore(0), playerX(0), playerY(SHIP_Y), fireCooldown(0), invulnTimer(0),
+          shieldTimer(0.0f), shieldDropTriggered(false),
           alienDirection(1), initialAlienCount(0), alienFireTimer(1.0f), elapsedTime(0), mysterySpeed(0),
           mysteryTimer(0), mysteryAlive(false), bossActive(false), bossHp(0), bossMaxHp(BOSS_MAX_HP), bossDir(1),
-          bossFireTimer(1.5f), bossHitFlash(0), bossBob(0), bossPhase(0), introTimer(0), endPhase(0),
+          bossFireTimer(1.5f), bossSpawnTimer(0.0f), bossHitFlash(0), bossBob(0), bossPhase(0), introTimer(0), endPhase(0),
           endTimer(0), hitFlashScreen(0), paused(false)
     {
         for (int i = 0; i < 3; i++)
@@ -369,7 +387,7 @@ namespace si
             if (a.alive)
                 alive++;
         float cleared = 1.0f - (float)alive / (float)initialAlienCount;
-        return cfg->alienSpeed * (1.0f + 1.8f * cleared);
+        return cfg->alienSpeed * (1.0f + 1.2f * cleared);
     }
 
     // Same easter egg as Snake: a player named "kamolia" scores x50.
@@ -380,6 +398,14 @@ namespace si
                        [](unsigned char c)
                        { return (char)std::tolower(c); });
         return lower == "kamolia" ? 50 : 1;
+    }
+
+    bool Game::BunkerShieldsDown() const
+    {
+        for (const auto &obstacle : obstacles)
+            if (!obstacle.blocks.empty())
+                return false;
+        return true;
     }
 
     void Game::ResetLevel(int level, int &scoreRef, int startingHigh)
@@ -394,6 +420,8 @@ namespace si
         playerY = SHIP_Y;
         fireCooldown = 0.0f;
         invulnTimer = 0.0f;
+        shieldTimer = 0.0f;
+        shieldDropTriggered = false;
         for (int i = 0; i < 3; i++)
             powerTimers[i] = 0.0f;
 
@@ -422,6 +450,7 @@ namespace si
         bossMaxHp = BOSS_MAX_HP;
         bossDir = 1.0f;
         bossFireTimer = 1.4f;
+        bossSpawnTimer = 6.5f;
         bossHitFlash = 0.0f;
         bossBob = 0.0f;
         bossPhase = 0;
@@ -577,7 +606,7 @@ namespace si
             return;
         }
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < (int)PowerUpType::TimedCount; i++)
         {
             if (powerTimers[i] > 0.0f)
             {
@@ -585,6 +614,21 @@ namespace si
                 if (powerTimers[i] < 0.0f)
                     powerTimers[i] = 0.0f;
             }
+        }
+        if (shieldTimer > 0.0f)
+        {
+            shieldTimer -= dt;
+            if (shieldTimer < 0.0f)
+                shieldTimer = 0.0f;
+        }
+
+        // Levels 4 and 5: once the bunker shields are down, send a guaranteed
+        // Shield capsule so the player can earn a temporary force field.
+        if (currentLevel >= 4 && !shieldDropTriggered && BunkerShieldsDown())
+        {
+            shieldDropTriggered = true;
+            SpawnPowerUp({FIELD_W / 2.0f, 104.0f}, (int)PowerUpType::Shield);
+            AddFloatingText({FIELD_W / 2.0f, 178.0f}, "SHIELD INCOMING!", SKYBLUE);
         }
 
         UpdatePlayer(dt);
@@ -738,6 +782,26 @@ namespace si
         }
     }
 
+    void Game::SpawnBossMinion(int phase)
+    {
+        int slot = (int)minions.size();
+        bool fromLeft = (slot % 2 == 0);
+        float w = (float)AlienWidth(1);
+        Minion m;
+        m.pos = {fromLeft ? 70.0f : (FIELD_W - 70.0f - w), 0.0f};
+        m.baseY = 150.0f + (slot % 3) * 36.0f;
+        m.pos.y = m.baseY;
+        m.hp = 1;
+        m.maxHp = 1;
+        m.dir = fromLeft ? 1.0f : -1.0f;
+        m.speed = 85.0f + phase * 12.0f;
+        m.fireTimer = 1.5f + (slot % 3) * 0.4f + GetRandomValue(0, 30) / 100.0f;
+        m.hitFlash = 0.0f;
+        m.wobble = slot * 1.3f;
+        m.alive = true;
+        minions.push_back(m);
+    }
+
     void Game::UpdateBoss(float dt)
     {
         if (!bossActive)
@@ -746,34 +810,40 @@ namespace si
         if (bossHitFlash > 0.0f)
             bossHitFlash -= dt;
 
+        auto aliveMinions = [&]()
+        {
+            int count = 0;
+            for (const auto &m : minions)
+                if (m.alive)
+                    count++;
+            return count;
+        };
+
         int phase = BossPhaseForHp();
         if (phase > bossPhase)
         {
             bossPhase = phase;
             // Escort minions appear at each phase change.
-            for (int i = 0; i < 2; i++)
-            {
-                Minion m;
-                float w = (float)AlienWidth(1);
-                m.pos = {i == 0 ? 70.0f : (FIELD_W - 70.0f - w), 0.0f};
-                m.baseY = 142.0f + i * 16.0f;
-                m.pos.y = m.baseY;
-                m.hp = 2;
-                m.maxHp = 2;
-                m.dir = i == 0 ? 1.0f : -1.0f;
-                m.speed = 115.0f + phase * 15.0f;
-                m.fireTimer = 1.1f + i * 0.45f;
-                m.hitFlash = 0.0f;
-                m.wobble = i * 1.7f;
-                m.alive = true;
-                minions.push_back(m);
-            }
+            int room = BOSS_MINION_CAP - aliveMinions();
+            for (int i = 0; i < 2 && room > 0; i++, room--)
+                SpawnBossMinion(phase);
             // Guaranteed power-up drop when the boss changes phase.
             Rectangle br = BossRect();
             SpawnPowerUp({br.x + br.width / 2.0f, br.y + br.height / 2.0f}, -1);
         }
 
-        float speed = 85.0f + phase * 28.0f;
+        // The boss keeps calling in fresh escorts throughout the fight.
+        bossSpawnTimer -= dt;
+        if (bossSpawnTimer <= 0.0f)
+        {
+            int room = BOSS_MINION_CAP - aliveMinions();
+            int toSpawn = std::min(2, room);
+            for (int i = 0; i < toSpawn; i++)
+                SpawnBossMinion(phase);
+            bossSpawnTimer = 6.5f - phase * 0.8f;
+        }
+
+        float speed = 62.0f + phase * 18.0f;
         Rectangle br = BossRect();
         bossPos.x += bossDir * speed * dt;
         float leftLimit = 40.0f;
@@ -799,16 +869,16 @@ namespace si
             Vector2 origin = {current.x + current.width / 2.0f, current.y + current.height - 12.0f};
             Vector2 target = {playerX + SHIP_W / 2.0f, playerY + 6.0f};
             float baseAngle = atan2f(target.y - origin.y, target.x - origin.x);
-            int shots = phase == 0 ? 1 : (phase == 1 ? 3 : 5);
-            float spread = 0.24f;
-            float bulletSpeed = 250.0f + phase * 25.0f;
+            int shots = phase == 0 ? 1 : 3;
+            float spread = 0.26f;
+            float bulletSpeed = 215.0f + phase * 15.0f;
             for (int i = 0; i < shots; i++)
             {
                 float angle = baseAngle + (i - (shots - 1) / 2.0f) * spread;
                 Vector2 vel = {cosf(angle) * bulletSpeed, sinf(angle) * bulletSpeed};
                 SpawnEnemyLaser(origin, vel);
             }
-            bossFireTimer = phase == 0 ? 0.95f : (phase == 1 ? 0.82f : 0.70f);
+            bossFireTimer = phase == 0 ? 1.10f : (phase == 1 ? 1.00f : 0.90f);
             PlaySfx(0, 0.25f);
         }
     }
@@ -841,8 +911,8 @@ namespace si
             if (m.fireTimer <= 0.0f)
             {
                 SpawnEnemyLaser({m.pos.x + w / 2.0f, m.pos.y + AlienHeight(1)},
-                                {0.0f, 235.0f + bossPhase * 15.0f});
-                m.fireTimer = 1.85f - bossPhase * 0.2f + GetRandomValue(0, 40) / 100.0f;
+                                {0.0f, 195.0f + bossPhase * 12.0f});
+                m.fireTimer = 2.3f - bossPhase * 0.15f + GetRandomValue(0, 50) / 100.0f;
             }
         }
     }
@@ -956,7 +1026,21 @@ namespace si
 
     void Game::SpawnPowerUp(Vector2 center, int forcedType)
     {
-        int type = forcedType >= 0 ? forcedType : GetRandomValue(0, (int)PowerUpType::Count - 1);
+        // Random drops: timed power-ups are always possible. Extra Life only
+        // joins the pool on the last life, and Shield only in levels 4-5 once
+        // the bunker shields are down (and no force field is active).
+        int type = forcedType;
+        if (type < 0)
+        {
+            std::vector<int> pool = {(int)PowerUpType::DoubleDamage,
+                                     (int)PowerUpType::DoubleShot,
+                                     (int)PowerUpType::SpeedBoost};
+            if (lives <= 1)
+                pool.push_back((int)PowerUpType::ExtraLife);
+            if (currentLevel >= 4 && BunkerShieldsDown() && shieldTimer <= 0.0f)
+                pool.push_back((int)PowerUpType::Shield);
+            type = pool[GetRandomValue(0, (int)pool.size() - 1)];
+        }
         PowerUp p;
         p.type = (PowerUpType)ClampInt(type, 0, (int)PowerUpType::Count - 1);
         p.pos.x = center.x - POWERUP_SIZE / 2.0f;
@@ -984,8 +1068,19 @@ namespace si
             if (CheckCollisionRecs(PowerUpRect(p), shipRect))
             {
                 p.active = false;
-                int idx = (int)p.type;
-                powerTimers[idx] = POWERUP_DURATION;
+                if (p.type == PowerUpType::ExtraLife)
+                {
+                    lives = std::min(5, lives + 1);
+                }
+                else if (p.type == PowerUpType::Shield)
+                {
+                    shieldTimer = POWERUP_DURATION;
+                }
+                else
+                {
+                    int idx = (int)p.type;
+                    powerTimers[idx] = POWERUP_DURATION;
+                }
                 AddFloatingText({playerX + SHIP_W / 2.0f, playerY - 16.0f},
                                 TextFormat("%s!", PowerUpName(p.type)), PowerUpColor(p.type));
                 SpawnExplosion({p.pos.x + POWERUP_SIZE / 2.0f, p.pos.y + POWERUP_SIZE / 2.0f},
@@ -1168,6 +1263,13 @@ namespace si
         else
         {
             invulnTimer = 2.0f;
+            if (lives == 1)
+            {
+                // Last life: send a guaranteed Extra Life capsule down the
+                // playfield so the player has a chance to earn a ship back.
+                SpawnPowerUp({FIELD_W / 2.0f, 104.0f}, (int)PowerUpType::ExtraLife);
+                AddFloatingText({FIELD_W / 2.0f, 170.0f}, "EXTRA LIFE INCOMING!", GREEN);
+            }
         }
     }
 
@@ -1269,8 +1371,15 @@ namespace si
             if (CheckCollisionRecs(lr, shipRect))
             {
                 laser.active = false;
-                if (invulnTimer <= 0.0f && endPhase == 0)
+                if (shieldTimer > 0.0f)
+                {
+                    SpawnExplosion({playerX + SHIP_W / 2.0f, playerY + SHIP_H / 2.0f},
+                                   SKYBLUE, 5, 80.0f);
+                }
+                else if (invulnTimer <= 0.0f && endPhase == 0)
+                {
                     HitPlayer();
+                }
                 if (endPhase != 0)
                     return;
                 continue;
@@ -1512,6 +1621,12 @@ namespace si
             bool visible = invulnTimer <= 0.0f || fmod(invulnTimer * 10.0f, 2.0f) < 1.1f;
             if (visible)
                 DrawShip(FIELD_X + playerX, playerY, 4.0f, shipColor);
+            if (shieldTimer > 0.0f)
+            {
+                float pulse = 0.65f + 0.35f * sinf(elapsedTime * 7.0f);
+                Vector2 center = {FIELD_X + playerX + SHIP_W / 2.0f, playerY + SHIP_H / 2.0f};
+                DrawRing(center, 28.0f, 32.0f, 0.0f, 360.0f, 32, Fade(SKYBLUE, pulse));
+            }
         }
 
         // Particles.
@@ -1566,46 +1681,73 @@ namespace si
 
         const char *title = "POWER-UPS";
         Vector2 tw = MeasureRetro(title, 24.0f);
-        DrawRetro(title, px + (pw - tw.x) / 2.0f, 24.0f, 24.0f, yellow);
+        DrawRetro(title, px + (pw - tw.x) / 2.0f, 12.0f, 24.0f, yellow);
 
         for (int i = 0; i < (int)PowerUpType::Count; i++)
         {
             PowerUpType type = (PowerUpType)i;
             Color c = PowerUpColor(type);
-            bool active = powerTimers[i] > 0.0f;
+            bool extraLife = (type == PowerUpType::ExtraLife);
+            bool shield = (type == PowerUpType::Shield);
+            bool active = extraLife ? (lives <= 1)
+                                    : (shield ? (shieldTimer > 0.0f) : (powerTimers[i] > 0.0f));
             int bx = px;
-            int by = 62 + i * 104;
+            int by = 44 + i * 70;
             int bw = pw;
-            int bh = 94;
+            int bh = 64;
 
             DrawRectangleRounded({(float)bx, (float)by, (float)bw, (float)bh}, 0.12f, 8, {38, 38, 34, 255});
             DrawRectangleRoundedLinesEx({(float)bx, (float)by, (float)bw, (float)bh}, 0.12f, 8, 2.0f,
                                         active ? c : Color{85, 85, 75, 255});
 
-            Rectangle icon = {(float)(bx + 14), (float)(by + 14), 44.0f, 44.0f};
+            Rectangle icon = {(float)(bx + 10), (float)(by + 14), 36.0f, 36.0f};
             DrawRectangleRounded(icon, 0.25f, 8, active ? c : Fade(c, 0.45f));
             const char *shortLabel = PowerUpShort(type);
-            Vector2 ts = MeasureRetro(shortLabel, 20.0f);
+            Vector2 ts = MeasureRetro(shortLabel, 17.0f);
             Color labelColor = (type == PowerUpType::SpeedBoost) ? bgGrey : WHITE;
             if (!active)
                 labelColor = Fade(labelColor, 0.55f);
             DrawRetro(shortLabel, icon.x + (icon.width - ts.x) / 2.0f, icon.y + (icon.height - ts.y) / 2.0f - 1.0f,
-                      20.0f, labelColor);
+                      17.0f, labelColor);
 
-            DrawText(PowerUpName(type), bx + 68, by + 10, 18, active ? WHITE : LIGHTGRAY);
-            DrawText(PowerUpDescription(type), bx + 68, by + 34, 14, GRAY);
+            DrawText(PowerUpName(type), bx + 54, by + 5, 15, active ? WHITE : LIGHTGRAY);
+            DrawText(PowerUpDescription(type), bx + 54, by + 23, 12, GRAY);
 
-            Rectangle barBg = {(float)(bx + 68), (float)(by + 58), 156.0f, 7.0f};
+            if (extraLife)
+            {
+                if (active)
+                    DrawText("READY - DROP NOW!", bx + 54, by + 43, 12, GREEN);
+                else
+                    DrawText("AT 1 LIFE ONLY", bx + 54, by + 43, 12, {110, 110, 100, 255});
+                continue;
+            }
+
+            Rectangle barBg = {(float)(bx + 54), (float)(by + 43), 176.0f, 5.0f};
             DrawRectangleRec(barBg, {24, 24, 22, 255});
+            if (shield)
+            {
+                if (active)
+                {
+                    float ratio = std::max(0.0f, std::min(1.0f, shieldTimer / POWERUP_DURATION));
+                    DrawRectangleRec({barBg.x, barBg.y, barBg.width * ratio, barBg.height}, c);
+                    DrawText(TextFormat("%.1fs left", shieldTimer), bx + 54, by + 50, 12, c);
+                }
+                else
+                {
+                    DrawText("L4-5: SHIELDS DOWN", bx + 54, by + 50, 12, {110, 110, 100, 255});
+                }
+                continue;
+            }
+
             if (active)
             {
                 float ratio = std::max(0.0f, std::min(1.0f, powerTimers[i] / POWERUP_DURATION));
                 DrawRectangleRec({barBg.x, barBg.y, barBg.width * ratio, barBg.height}, c);
-                DrawText(TextFormat("%.1fs left", powerTimers[i]), bx + 68, by + 69, 14, c);
+                DrawText(TextFormat("%.1fs left", powerTimers[i]), bx + 54, by + 50, 12, c);
             }
             else
             {
-                DrawText("INACTIVE", bx + 68, by + 69, 14, {110, 110, 100, 255});
+                DrawText("INACTIVE", bx + 54, by + 50, 12, {110, 110, 100, 255});
             }
         }
 
@@ -1616,18 +1758,21 @@ namespace si
 
         const char *missionTitle = "MISSION";
         Vector2 mw = MeasureRetro(missionTitle, 22.0f);
-        DrawRetro(missionTitle, px + (pw - mw.x) / 2.0f, 392.0f, 22.0f, yellow);
+        DrawRetro(missionTitle, px + (pw - mw.x) / 2.0f, 402.0f, 22.0f, yellow);
         DrawText(cfg->bossLevel ? "Destroy the boss!" : "Clear all aliens!",
-                 px + 36, 426, 20, WHITE);
+                 px + 36, 430, 19, WHITE);
         if (cfg->bossLevel)
-            DrawText(TextFormat("Boss HP: %d / %d", bossHp, bossMaxHp), px + 36, 456, 17, LIGHTGRAY);
+            DrawText(TextFormat("Boss HP: %d / %d", bossHp, bossMaxHp), px + 36, 456, 16, LIGHTGRAY);
         else
-            DrawText(TextFormat("Aliens left: %d", aliveCount), px + 36, 456, 17, LIGHTGRAY);
+            DrawText(TextFormat("Aliens left: %d", aliveCount), px + 36, 456, 16, LIGHTGRAY);
 
-        DrawText("Mystery ship = 500 pts", px + 24, 506, 16, LIGHTGRAY);
-        DrawText("It always drops a power-up", px + 24, 528, 15, GRAY);
-        DrawText("Kill aliens to make random", px + 24, 572, 15, GRAY);
-        DrawText("drops fall - catch them!", px + 24, 594, 15, GRAY);
+        DrawText("Mystery ship = 500 pts", px + 24, 490, 16, LIGHTGRAY);
+        DrawText("It always drops a power-up", px + 24, 512, 15, GRAY);
+        DrawText("Kill aliens to make random", px + 24, 546, 15, GRAY);
+        DrawText("drops fall - catch them!", px + 24, 568, 15, GRAY);
+        DrawText("1UP only drops at 1 life", px + 24, 598, 15, GREEN);
+        DrawText("Shield drops in L4-L5 when", px + 24, 624, 14, SKYBLUE);
+        DrawText("the bunker shields are down", px + 24, 644, 14, SKYBLUE);
     }
 
     void Game::DrawPauseOverlay()

@@ -45,7 +45,10 @@ namespace si
         DoubleDamage = 0,
         DoubleShot = 1,
         SpeedBoost = 2,
-        Count = 3
+        ExtraLife = 3,
+        Shield = 4,
+        TimedCount = 3,
+        Count = 5
     };
 
     // Shared retro font + ship drawing helpers (implemented in game.cpp).
@@ -184,6 +187,8 @@ namespace si
         float playerY;
         float fireCooldown;
         float invulnTimer;
+        float shieldTimer;
+        bool shieldDropTriggered;
         float powerTimers[3];
 
         std::vector<Alien> aliens;
@@ -213,6 +218,7 @@ namespace si
         int bossMaxHp;
         float bossDir;
         float bossFireTimer;
+        float bossSpawnTimer;
         float bossHitFlash;
         float bossBob;
         int bossPhase;
@@ -233,6 +239,7 @@ namespace si
         void UpdatePlayer(float dt);
         void UpdateAliens(float dt);
         void UpdateBoss(float dt);
+        void SpawnBossMinion(int phase);
         void UpdateMinions(float dt);
         void UpdateEnemyShooting(float dt);
         void UpdateMystery(float dt);
@@ -264,6 +271,7 @@ namespace si
         int BossPhaseForHp() const;
         float CurrentAlienSpeed() const;
         int ScoreMultiplier() const;
+        bool BunkerShieldsDown() const;
 
         void Draw();
         void DrawPlayfieldFrame();

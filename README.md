@@ -23,11 +23,11 @@ Enter a pilot name, pick a ship colour (GREEN, RED, BLUE or DARKGREEN), then fig
 |-------|-----------|
 | 1 | 3 shields, aliens hold position |
 | 2 | 2 shields, aliens hold position |
-| 3 | 1 shield, armoured aliens, formation starts moving |
+| 3 | 1 shield, armoured aliens, slower formation starts moving |
 | 4 | No shields, 6 rows and tougher armoured aliens |
-| 5 | Boss fight with escort minions and spread shots |
+| 5 | Boss fight that keeps spawning escort minions, with spread shots |
 
-Destroyed aliens can drop one of three 12-second power-ups: **2X** damage, **2B** double shot, or **>>** speed boost. Mystery ships are worth 500 points and always drop a power-up.
+Destroyed aliens can drop timed power-ups: **2X** damage, **2B** double shot, or **>>** speed boost. When you are down to your last life, a **1UP** capsule drops to give you an extra ship. In levels 4 and 5, once the bunker shields are down, a **SH** shield capsule spawns and grants a temporary force field. Mystery ships are worth 500 points and always drop a power-up.
 
 | Key | Action |
 |-----|--------|
