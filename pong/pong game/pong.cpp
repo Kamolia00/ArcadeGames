@@ -93,14 +93,23 @@ int Pong::getGamesP2() const
 }
 void Pong::moveAi()
 {
-    // Matches the player's paddle speed (8.0).
-    float paddleSpeed = 8.0f;
     const float aiCenter = aiRect.y + aiRect.height / 2.0f;
 
     if (aiDifficulty == 2)
     {
-        // Hard: predict where the ball crosses the AI paddle's X, reflecting
-        // off the top and bottom walls, then move toward that intercept Y.
+        // Hard: only moves while the ball is in its own (right) half, and
+        // predicts where the ball crosses the AI paddle's X, reflecting off
+        // the top and bottom walls.
+        const float halfX = pong_field::kX + pong_field::kW / 2.0f;
+        const float paddleSpeed = 7.0f;
+        if (ball.getX() < halfX)
+        {
+            if (aiRect.y < pong_field::kY)
+                aiRect.y = pong_field::kY;
+            if (aiRect.y + aiRect.height >= pong_field::kBottom)
+                aiRect.y = pong_field::kBottom - aiRect.height;
+            return;
+        }
         float targetY = ball.getY();
         if (ball.getSpeedX() > 0)
         {
@@ -130,7 +139,8 @@ void Pong::moveAi()
     }
     else
     {
-        // Easy: original movement, follows the ball's current Y.
+        // Easy: original movement, follows the ball's current Y at speed 8.
+        const float paddleSpeed = 8.0f;
         if (ball.getY() < aiCenter)
             aiRect.y -= paddleSpeed;
         if (ball.getY() >= aiCenter)
