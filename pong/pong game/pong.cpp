@@ -92,8 +92,8 @@ int Pong::getGamesP2() const
 }
 void Pong::moveAi()
 {
-    // Slower than the player's paddle (8.0) so the AI is beatable with angles.
-    float paddleSpeed = 7.0f;
+    // Matches the player's paddle speed (8.0).
+    float paddleSpeed = 8.0f;
     if (ball.getY() < aiRect.y + aiRect.height / 2)
     {
         aiRect.y -= paddleSpeed;
