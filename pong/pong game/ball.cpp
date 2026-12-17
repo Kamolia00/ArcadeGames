@@ -15,7 +15,7 @@ void Ball::update()
 {
     x += speed_x;
     y += speed_y;
-    if (y + radius >= GetScreenHeight() || y - radius <= 0)
+    if (y + radius >= pong_field::kBottom || y - radius <= pong_field::kY)
         speed_y *= -1;
 }
 void Ball::setPosition(float x, float y)

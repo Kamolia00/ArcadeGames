@@ -36,6 +36,34 @@ namespace
         countdownActive = true;
         countdownEnd = GetTime() + kRoundCountdownSeconds;
     }
+
+    // Draws Pong's court as a centered 960x540 grid inside the window, like
+    // Snake's grid, instead of using the whole window as the playing field.
+    void DrawField()
+    {
+        ClearBackground({20, 20, 40, 255});
+        const Color cellA = {26, 26, 52, 255};
+        const Color cellB = {18, 18, 38, 255};
+        const Color line = {60, 60, 90, 255};
+        const int cell = pong_field::kCell;
+        const int cols = (int)pong_field::kW / cell;
+        const int rows = (int)pong_field::kH / cell;
+
+        for (int gy = 0; gy < rows; gy++)
+            for (int gx = 0; gx < cols; gx++)
+                DrawRectangle((int)pong_field::kX + gx * cell, (int)pong_field::kY + gy * cell,
+                              cell, cell, ((gx + gy) % 2 == 0) ? cellA : cellB);
+
+        for (int gx = 0; gx <= cols; gx++)
+            DrawLine((int)pong_field::kX + gx * cell, (int)pong_field::kY,
+                     (int)pong_field::kX + gx * cell, (int)pong_field::kBottom, line);
+        for (int gy = 0; gy <= rows; gy++)
+            DrawLine((int)pong_field::kX, (int)pong_field::kY + gy * cell,
+                     (int)pong_field::kRight, (int)pong_field::kY + gy * cell, line);
+        DrawRectangleLinesEx({pong_field::kX, pong_field::kY, pong_field::kW, pong_field::kH},
+                             3.0f, line);
+        DrawLine((int)kCenterX, (int)pong_field::kY, (int)kCenterX, (int)pong_field::kBottom, WHITE);
+    }
 }
 
 Pong::Pong(Player &p1, Player &p2, const Ball &ball, int threshold) : p1(p1), p2(p2), ball(ball)
@@ -48,9 +76,9 @@ Pong::Pong(Player &p1, Player &p2, const Ball &ball, int threshold) : p1(p1), p2
     this->ball.setPosition(0.0, 0.0);
     this->ball.setSpeed(0, 0);
     this->ball.setRadius(0);
-    paddle1Rect = {10, 300, 25, 120};
-    paddle2Rect = {1245, 300, 25, 120};
-    aiRect = {1245, 300, 25, 120};
+    paddle1Rect = {pong_field::kX + 15, 300, 25, 120};
+    paddle2Rect = {pong_field::kRight - 40, 300, 25, 120};
+    aiRect = {pong_field::kRight - 40, 300, 25, 120};
     // resetRound();
 }
 
@@ -73,10 +101,10 @@ void Pong::moveAi()
     {
         aiRect.y += paddleSpeed;
     }
-    if (aiRect.y < 0)
-        aiRect.y = 0;
-    if (aiRect.y + aiRect.height >= GetScreenHeight())
-        aiRect.y = GetScreenHeight() - aiRect.height;
+    if (aiRect.y < pong_field::kY)
+        aiRect.y = pong_field::kY;
+    if (aiRect.y + aiRect.height >= pong_field::kBottom)
+        aiRect.y = pong_field::kBottom - aiRect.height;
 }
 void Pong::movePaddel1()
 {
@@ -89,10 +117,10 @@ void Pong::movePaddel1()
     {
         paddle1Rect.y += paddleSpeed;
     }
-    if (paddle1Rect.y < 0)
-        paddle1Rect.y = 0;
-    if (paddle1Rect.y + paddle1Rect.height >= GetScreenHeight())
-        paddle1Rect.y = GetScreenHeight() - paddle1Rect.height;
+    if (paddle1Rect.y < pong_field::kY)
+        paddle1Rect.y = pong_field::kY;
+    if (paddle1Rect.y + paddle1Rect.height >= pong_field::kBottom)
+        paddle1Rect.y = pong_field::kBottom - paddle1Rect.height;
 }
 void Pong::movePaddel2()
 {
@@ -105,10 +133,10 @@ void Pong::movePaddel2()
     {
         paddle2Rect.y += paddleSpeed;
     }
-    if (paddle2Rect.y < 0)
-        paddle2Rect.y = 0;
-    if (paddle2Rect.y + paddle2Rect.height >= GetScreenHeight())
-        paddle2Rect.y = GetScreenHeight() - paddle2Rect.height;
+    if (paddle2Rect.y < pong_field::kY)
+        paddle2Rect.y = pong_field::kY;
+    if (paddle2Rect.y + paddle2Rect.height >= pong_field::kBottom)
+        paddle2Rect.y = pong_field::kBottom - paddle2Rect.height;
 }
 void Pong::playGame_pvp()
 {
@@ -143,8 +171,8 @@ void Pong::playGame_pvp()
     }
     p1.setScore(0);
     p2.setScore(0);
-    paddle1Rect = {10, 300, 25, 120};
-    paddle2Rect = {1245, 300, 25, 120};
+    paddle1Rect = {pong_field::kX + 15, 300, 25, 120};
+    paddle2Rect = {pong_field::kRight - 40, 300, 25, 120};
     ball.setPosition(kCenterX, kCenterY);
     ball.setSpeed(0, 0);
     ball.setRadius(20);
@@ -196,7 +224,7 @@ void Pong::playGame_pvp()
             movePaddel2();
         }
         // p2 scores
-        if (!countdownActive && ball.getX() - ball.getRadius() <= 0)
+        if (!countdownActive && ball.getX() - ball.getRadius() <= pong_field::kX)
         {
             p2.incrementScore();
             if (p2nameLower == "kamolia")
@@ -210,7 +238,7 @@ void Pong::playGame_pvp()
             StartRoundCountdown(ball, countdownActive, countdownEnd);
         }
         // p1 scores
-        if (!countdownActive && ball.getX() + ball.getRadius() >= GetScreenWidth())
+        if (!countdownActive && ball.getX() + ball.getRadius() >= pong_field::kRight)
         {
             p1.incrementScore();
 
@@ -249,11 +277,10 @@ void Pong::playGame_pvp()
             ball.setSpeed(-ball.getSpeedX(), ball.getSpeedY());
             ball.setPosition(paddle2Rect.x - ball.getRadius(), ball.getY());
         }
-        ClearBackground({20, 20, 40, 255});
+        DrawField();
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
 
         // drawing
-        DrawLine(640, 0, 640, 720, WHITE);
         ball.draw();
         DrawRectangleRec(paddle1Rect, c1);
         DrawRectangleRec(paddle2Rect, c2);
@@ -344,8 +371,8 @@ void Pong::playGame_ai()
     const Rectangle pause_btn = {GetScreenWidth() - 190.0f, 16.0f, 170.0f, 42.0f};
     p1.setScore(0);
     ai.setScore(0);
-    paddle1Rect = {10, 300, 25, 120};
-    aiRect = {1245, 300, 25, 120};
+    paddle1Rect = {pong_field::kX + 15, 300, 25, 120};
+    aiRect = {pong_field::kRight - 40, 300, 25, 120};
     ball.setPosition(kCenterX, kCenterY);
     ball.setSpeed(0, 0);
     ball.setRadius(20);
@@ -389,7 +416,7 @@ void Pong::playGame_ai()
             moveAi();
         }
         // AI scores
-        if (!countdownActive && ball.getX() - ball.getRadius() <= 0)
+        if (!countdownActive && ball.getX() - ball.getRadius() <= pong_field::kX)
         {
             ai.incrementScore();
             serveSpeedX = -kServeSpeedX;
@@ -397,7 +424,7 @@ void Pong::playGame_ai()
         }
 
         // Player scores
-        if (!countdownActive && ball.getX() + ball.getRadius() >= GetScreenWidth())
+        if (!countdownActive && ball.getX() + ball.getRadius() >= pong_field::kRight)
         {
             p1.incrementScore();
             serveSpeedX = kServeSpeedX;
@@ -429,11 +456,10 @@ void Pong::playGame_ai()
             ball.setSpeed(-ball.getSpeedX(), ball.getSpeedY());
             ball.setPosition(aiRect.x - ball.getRadius(), ball.getY());
         }
-        ClearBackground({20, 20, 40, 255});
+        DrawField();
         // drawing
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
 
-        DrawLine(640, 0, 640, 720, WHITE);
         ball.draw();
         Color c2, r = RED;
         if (c.r == r.r &&
