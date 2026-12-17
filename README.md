@@ -1,6 +1,6 @@
 # ArcadeGames
 
-A collection of classic arcade games built with C++ and [raylib](https://www.raylib.com/). Includes Tic-Tac-Toe (XO), Connect 4, Snake, Pong, and Tetris — each playable via a GUI with player-vs-player and player-vs-AI modes (Tetris is single-player with high scores).
+A collection of classic arcade games built with C++ and [raylib](https://www.raylib.com/). Includes Tic-Tac-Toe (XO), Connect 4, Snake, Pong, Tetris, and Space Invaders — each playable via a GUI with player-vs-player and player-vs-AI modes (Tetris and Space Invaders are single-player with high scores).
 
 🌐 **Play it online:** [https://kamolia00.github.io/ArcadeGames/](https://kamolia00.github.io/ArcadeGames/)
 
@@ -13,6 +13,28 @@ A collection of classic arcade games built with C++ and [raylib](https://www.ray
 | **Snake** | Classic, Timed |
 | **Pong** | PvP, vs AI |
 | **Tetris** | Single player, in-memory high scores |
+| **Space Invaders** | Single-player 5-level campaign with a boss, random power-ups and in-memory high scores |
+
+### Space Invaders
+
+Enter a pilot name, pick a ship colour (GREEN, RED, BLUE or DARKGREEN), then fight through five levels:
+
+| Level | Challenge |
+|-------|-----------|
+| 1 | 3 shields, aliens hold position |
+| 2 | 2 shields, aliens hold position |
+| 3 | 1 shield, armoured aliens, slower formation starts moving |
+| 4 | No shields, 6 rows and tougher armoured aliens |
+| 5 | Boss fight that keeps spawning escort minions, with spread shots |
+
+Destroyed aliens can drop timed power-ups: **2X** damage, **2B** double shot, or **>>** speed boost. When you are down to your last life, a **1UP** capsule drops to give you an extra ship. In levels 4 and 5, once the bunker shields are down, a **SH** shield capsule spawns and grants a temporary force field. Mystery ships are worth 500 points and always drop a power-up.
+
+| Key | Action |
+|-----|--------|
+| Left / Right or A / D | Move ship |
+| W or Space | Shoot |
+| P | Pause / resume |
+| Esc | Back to menu |
 
 ### Tetris controls
 
@@ -65,6 +87,7 @@ ArcadeGamesByKamolia/
 ├── CMakeLists.txt            # Build configuration
 ├── assets/
 │   ├── Pictures/             # Game images (Connect 4, XO)
+│   ├── space_invaders/       # Space Invaders sprites and retro font
 │   └── sounds/               # Sound effects and music
 ├── xo/                       # Tic-Tac-Toe game logic and menus
 ├── connect 4/                # Connect 4 game logic and menus
@@ -75,7 +98,8 @@ ArcadeGamesByKamolia/
 │   ├── pong game/            # Pong game logic and ball physics
 │   └── menus/                # Pong menus
 ├── tetris/                   # Tetris game logic, menus and high scores
-└── player stuff/             # Shared player class and input validation
+├── space_invaders/           # Space Invaders gameplay, menus and high scores
+├── player stuff/             # Shared player class and input validation
 ```
 
 ## Scripts & Build Targets

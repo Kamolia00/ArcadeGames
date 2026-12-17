@@ -13,6 +13,7 @@
 #include "pong/menus/menu_pong.h"
 #include <snake_game/main_game/menu_snake.h>
 #include "tetris/tetris_game.h"
+#include "space_invaders/space_invaders.h"
 #include "ui/button_helpers.h"
 #include <cstdlib>
 #include <ctime>
@@ -37,6 +38,7 @@ int showmenu_main()
     Rectangle snake_btn = {490, 390, 300, 60};
     Rectangle pong_btn = {490, 460, 300, 60};
     Rectangle tetris_btn = {490, 530, 300, 60};
+    Rectangle space_btn = {490, 600, 300, 48};
 
     while (!WindowShouldClose())
     {
@@ -78,6 +80,8 @@ int showmenu_main()
                 return 4;
             if (CheckCollisionPointRec(m, tetris_btn))
                 return 5;
+            if (CheckCollisionPointRec(m, space_btn))
+                return 6;
         }
 
         BeginDrawing();
@@ -97,6 +101,7 @@ int showmenu_main()
         menu_ui::DrawMenuButton(snake_btn, "Snake", 25);
         menu_ui::DrawMenuButton(pong_btn, "Pong", 25);
         menu_ui::DrawMenuButton(tetris_btn, "Tetris", 25);
+        menu_ui::DrawMenuButton(space_btn, "Space Invaders", 24);
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
 
         EndDrawing();
@@ -602,6 +607,14 @@ int main()
         {
             // Tetris has its own start screen and post-game high-score screen.
             playTetris();
+            break;
+        }
+
+        case 6:
+        {
+            // Space Invaders: name/color setup, 5-level campaign and in-memory
+            // leaderboard, then back to the main menu.
+            playSpaceInvaders();
             break;
         }
         }

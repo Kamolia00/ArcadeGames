@@ -31,6 +31,8 @@ main.cpp ^
 "tetris/grid.cpp" ^
 "tetris/position.cpp" ^
 "tetris/tetris_game.cpp" ^
+"space_invaders/game.cpp" ^
+"space_invaders/menu.cpp" ^
 -Wall ^
 -std=gnu++14 ^
 -D_DEFAULT_SOURCE ^
