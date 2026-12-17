@@ -239,13 +239,7 @@ namespace
 
     void DrawPauseOverlay()
     {
-        DrawRectangle(BOARD_X, BOARD_Y, BOARD_W, BOARD_H, Fade(BLACK, 0.65f));
-        int titleWidth = MeasureText("PAUSED", 36);
-        DrawText("PAUSED", BOARD_X + (BOARD_W - titleWidth) / 2, BOARD_Y + 250, 36, WHITE);
-        int hintWidth = MeasureText("Press P or Resume", 20);
-        DrawText("Press P or Resume", BOARD_X + (BOARD_W - hintWidth) / 2, BOARD_Y + 300, 20, LIGHTGRAY);
-        int menuWidth = MeasureText("Esc / Back for menu", 18);
-        DrawText("Esc / Back for menu", BOARD_X + (BOARD_W - menuWidth) / 2, BOARD_Y + 330, 18, GRAY);
+        menu_ui::DrawPauseOverlay();
     }
 
     TetrisRoundResult RunTetrisRound(int &finalScore)
@@ -263,7 +257,7 @@ namespace
         bool exitToMenu = false;
 
         Rectangle back_btn = {20, 20, 140, 50};
-        Rectangle pause_btn = {180, 20, 140, 50};
+        Rectangle pause_btn = {180, 20, 170, 50};
 
         // Consume the click/key that started the round.
         BeginDrawing();
@@ -356,7 +350,7 @@ namespace
                 DrawPauseOverlay();
 
             menu_ui::DrawMenuButton(back_btn, "Back", 24);
-            menu_ui::DrawMenuButton(pause_btn, paused ? "Resume" : "Pause", 22);
+            menu_ui::DrawMenuButton(pause_btn, menu_ui::PauseButtonLabel(), 22);
             menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
 
             EndDrawing();

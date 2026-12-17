@@ -220,6 +220,7 @@ int SnakeGame::Default_mode()
     bool paused = false;
     bool collisionFreeze = false;
     double collisionTimer = 0.0;
+    Rectangle pause_btn = {WINDOW_WIDTH - 190, 16, 170, 42};
 
     while (!WindowShouldClose() && !gameOver && !won)
     {
@@ -240,6 +241,8 @@ int SnakeGame::Default_mode()
             if (CheckCollisionPointRec(m, mute_btn))
                 mutedBGm = !mutedBGm;
         }
+        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), pause_btn))
+            paused = !paused;
 
         if (!paused)
         {
@@ -334,7 +337,6 @@ int SnakeGame::Default_mode()
         ClearBackground({20, 20, 40, 255});
         DrawText("Snake", WINDOW_WIDTH / 2 - 60, 20, 40, WHITE);
         DrawText(TextFormat("Score: %d", snake.getScore()), 20, 20, 20, WHITE);
-        DrawText("P = pause", WINDOW_WIDTH - 120, 20, 18, GRAY);
 
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
         menu_ui::DrawMenuButton(sfx_btn, muted_sfx ? "SFX ON" : "SFX OFF", 20, muted_sfx ? GREEN : RED);
@@ -381,10 +383,11 @@ int SnakeGame::Default_mode()
             DrawLine(px, py, px + CELL_SIZE, py + CELL_SIZE, RED);
             DrawLine(px + CELL_SIZE, py, px, py + CELL_SIZE, RED);
         }
-        if (paused && !collisionFreeze)
+        if (paused)
         {
-            DrawText("PAUSED", WINDOW_WIDTH / 2 - 60, WINDOW_HEIGHT / 2, 30, WHITE);
+            menu_ui::DrawPauseOverlay();
         }
+        menu_ui::DrawMenuButton(pause_btn, menu_ui::PauseButtonLabel(), 20);
         EndDrawing();
     }
 
@@ -438,6 +441,7 @@ int SnakeGame::play_gui(int level)
     bool allowMove = true;
     double collisionTimer = 0;
     Vector2 collisionPos = {0, 0};
+    Rectangle pause_btn = {WINDOW_WIDTH - 190, 16, 170, 42};
 
     while (!WindowShouldClose() && !gameOver && !levelComplete)
     {
@@ -456,6 +460,8 @@ int SnakeGame::play_gui(int level)
             if (CheckCollisionPointRec(m, mute_btn))
                 mutedBGm = !mutedBGm;
         }
+        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), pause_btn))
+            paused = !paused;
 
         if (!paused)
         {
@@ -553,7 +559,6 @@ int SnakeGame::play_gui(int level)
         DrawText("Snake", WINDOW_WIDTH / 2 - titleW / 2, 20, 40, WHITE);
         DrawText(TextFormat("Score: %d", snake.getScore()), 20, 20, 20, WHITE);
         DrawText(TextFormat("Level: %d  |  Next: %d", level, scoreToNext), 20, 45, 18, GRAY);
-        DrawText("P = pause", WINDOW_WIDTH - 120, 20, 18, GRAY);
 
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
         menu_ui::DrawMenuButton(sfx_btn, muted_sfx ? "SFX ON" : "SFX OFF", 20, muted_sfx ? GREEN : RED);
@@ -616,11 +621,11 @@ int SnakeGame::play_gui(int level)
                 20,
                 RED);
         }
-        if (paused && !collisionFreeze)
+        if (paused)
         {
-            int pw = MeasureText("PAUSED", 30);
-            DrawText("PAUSED", WINDOW_WIDTH / 2 - pw / 2, WINDOW_HEIGHT / 2, 30, WHITE);
+            menu_ui::DrawPauseOverlay();
         }
+        menu_ui::DrawMenuButton(pause_btn, menu_ui::PauseButtonLabel(), 20);
 
         EndDrawing();
     }
