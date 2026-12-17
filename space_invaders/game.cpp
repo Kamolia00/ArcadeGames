@@ -32,7 +32,7 @@ namespace si
         const int POWERUP_SIZE = 38;
 
         const Rectangle BACK_BTN = {20, 20, 110, 40};
-        const Rectangle PAUSE_BTN = {145, 20, 110, 40};
+        const Rectangle PAUSE_BTN = {140, 20, 130, 40};
 
         // 3x3 block shield shape from the reference Space Invaders project.
         const int OBSTACLE_PATTERN[13][23] = {
@@ -1649,7 +1649,7 @@ namespace si
     void Game::DrawLeftPanel()
     {
         menu_ui::DrawMenuButton(BACK_BTN, "Back", 20);
-        menu_ui::DrawMenuButton(PAUSE_BTN, paused ? "Resume" : "Pause", 20);
+        menu_ui::DrawMenuButton(PAUSE_BTN, menu_ui::PauseButtonLabel(), 20);
 
         const char *title1 = "SPACE";
         const char *title2 = "INVADERS";
@@ -1777,16 +1777,7 @@ namespace si
 
     void Game::DrawPauseOverlay()
     {
-        DrawRectangle(FIELD_X + 12, 12, 696, 676, Fade(BLACK, 0.65f));
-        const char *title = "PAUSED";
-        Vector2 tw = MeasureRetro(title, 46.0f);
-        DrawRetro(title, FIELD_X + (FIELD_W - tw.x) / 2.0f, 286.0f, 46.0f, yellow);
-        const char *hint = "Press P or Resume";
-        int hw = MeasureText(hint, 20);
-        DrawText(hint, FIELD_X + (FIELD_W - hw) / 2, 356, 20, LIGHTGRAY);
-        const char *hint2 = "Esc / Back for menu";
-        int hw2 = MeasureText(hint2, 18);
-        DrawText(hint2, FIELD_X + (FIELD_W - hw2) / 2, 388, 18, GRAY);
+        menu_ui::DrawPauseOverlay();
     }
 
     void Game::DrawIntroOverlay()

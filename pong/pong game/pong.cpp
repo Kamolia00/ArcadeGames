@@ -152,6 +152,7 @@ void Pong::playGame_pvp()
     double countdownEnd = 0.0;
     int serveSpeedX = kServeSpeedX;
     bool paused = false;
+    const Rectangle pause_btn = {GetScreenWidth() - 190.0f, 16.0f, 170.0f, 42.0f};
 
     // --- kamolia 1-point win check (case-insensitive) ---
     std::string p1nameLower = p1.getName();
@@ -175,6 +176,8 @@ void Pong::playGame_pvp()
             if (CheckCollisionPointRec(m, mute_btn))
                 mutedBGm = !mutedBGm;
         }
+        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), pause_btn))
+            paused = !paused;
         if (countdownActive && GetCountdownSecondsLeft(countdownEnd) == 0)
         {
             countdownActive = false;
@@ -272,32 +275,8 @@ void Pong::playGame_pvp()
             }
         }
         if (paused)
-        {
-            DrawText(
-                "PAUSED",
-                GetScreenWidth() / 2 - MeasureText("PAUSED", 50) / 2,
-                GetScreenHeight() / 2 - 25,
-                50,
-                WHITE);
-
-            DrawText(
-                "Press P to resume",
-                GetScreenWidth() / 2 - MeasureText("Press P to resume", 30) / 2,
-                GetScreenHeight() / 2 + 40,
-                30,
-                GRAY);
-        }
-        if (!paused)
-        {
-            const char *pauseText = "Press P to Pause";
-
-            DrawText(
-                pauseText,
-                GetScreenWidth() - MeasureText(pauseText, 20) - 20,
-                20,
-                20,
-                GRAY);
-        }
+            menu_ui::DrawPauseOverlay();
+        menu_ui::DrawMenuButton(pause_btn, menu_ui::PauseButtonLabel(), 20);
         EndDrawing();
     }
     Rectangle continue_btn = {490, 550, 300, 60};
@@ -362,6 +341,7 @@ void Pong::playGame_ai()
     }
 
     bool paused = false;
+    const Rectangle pause_btn = {GetScreenWidth() - 190.0f, 16.0f, 170.0f, 42.0f};
     p1.setScore(0);
     ai.setScore(0);
     paddle1Rect = {10, 300, 25, 120};
@@ -388,6 +368,8 @@ void Pong::playGame_ai()
             if (CheckCollisionPointRec(m, mute_btn))
                 mutedBGm = !mutedBGm;
         }
+        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), pause_btn))
+            paused = !paused;
 
         if (countdownActive && GetCountdownSecondsLeft(countdownEnd) == 0)
         {
@@ -485,32 +467,8 @@ void Pong::playGame_ai()
             }
         }
         if (paused)
-        {
-            DrawText(
-                "PAUSED",
-                GetScreenWidth() / 2 - MeasureText("PAUSED", 50) / 2,
-                GetScreenHeight() / 2 - 25,
-                50,
-                WHITE);
-
-            DrawText(
-                "Press P to resume",
-                GetScreenWidth() / 2 - MeasureText("Press P to resume", 30) / 2,
-                GetScreenHeight() / 2 + 40,
-                30,
-                GRAY);
-        }
-        if (!paused)
-        {
-            const char *pauseText = "Press P to Pause";
-
-            DrawText(
-                pauseText,
-                GetScreenWidth() - MeasureText(pauseText, 20) - 20,
-                20,
-                20,
-                GRAY);
-        }
+            menu_ui::DrawPauseOverlay();
+        menu_ui::DrawMenuButton(pause_btn, menu_ui::PauseButtonLabel(), 20);
         EndDrawing();
     }
     Rectangle continue_btn = {490, 550, 300, 60};
