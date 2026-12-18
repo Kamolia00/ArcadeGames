@@ -200,7 +200,7 @@ int main()
                         xgame.playGameGUI_pvp();
                         if (WindowShouldClose())
                             break;
-                        if (showPostGameMenu(p1, p2) == 0)
+                        if (showPostGameMenu(p1, p2, xgame.getResult()) == 0)
                         {
                             exitToMain = true;
                             break;
@@ -262,7 +262,7 @@ int main()
                         }
                         if (WindowShouldClose())
                             break;
-                        if (showPostGameMenu(p1, ai) == 0)
+                        if (showPostGameMenu(p1, ai, xgame.getResult()) == 0)
                         {
                             exitToMain = true;
                             break;
@@ -323,7 +323,7 @@ int main()
                         cgame.pvp_gui();
                         if (WindowShouldClose())
                             break;
-                        if (showPostGameMenu_c4(p1, p2) == 0)
+                        if (showPostGameMenu_c4(p1, p2, cgame.getResult()) == 0)
                         {
                             exitToMain = true;
                             break;
@@ -385,7 +385,7 @@ int main()
                         }
                         if (WindowShouldClose())
                             break;
-                        if (showPostGameMenu_c4(p1, ai) == 0)
+                        if (showPostGameMenu_c4(p1, ai, cgame.getResult()) == 0)
                         {
                             exitToMain = true;
                             break;

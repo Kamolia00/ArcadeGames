@@ -17,5 +17,5 @@ bool getPlayerName(Player &p, const std::string &prompt);
 // return bool so caller can detect Back/cancel from the setup screens
 bool getPlayerSymbol(Player &p, std::string prompt);
 
-int showPostGameMenu(Player &p1, Player &p2);
+int showPostGameMenu(Player &p1, Player &p2, const std::string &result = "");
 #endif

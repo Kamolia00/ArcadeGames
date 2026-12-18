@@ -50,7 +50,7 @@ namespace si
             {1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1},
             {1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1}};
 
-        const LevelConfig LEVELS[MAX_LEVEL] = {
+        const LevelConfig LEVELS[HIDDEN_LEVEL] = {
             // level, name, shields, rows, cols, speed, drop, fireInterval, laserSpeed, drop%, mysteryMin, mysteryMax, armored, boss
             // The first two levels are warm-ups: the formation holds position
             // (speed 0), and only starts marching from level 3 onwards.
@@ -58,7 +58,9 @@ namespace si
             {2, "TWO SHIELDS", 2, 5, 11, 0.0f, 0.0f, 0.95f, 230.0f, 18, 10.0f, 17.0f, false, false},
             {3, "LAST SHIELD", 1, 5, 11, 42.0f, 8.0f, 1.05f, 235.0f, 18, 10.0f, 17.0f, true, false},
             {4, "NO SHIELDS", 0, 6, 11, 50.0f, 10.0f, 0.95f, 250.0f, 20, 9.0f, 16.0f, true, false},
-            {5, "BOSS LEVEL", 2, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 25, 9.0f, 15.0f, true, true}};
+            {5, "BOSS LEVEL", 2, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 25, 9.0f, 15.0f, true, true},
+            // Hidden bonus level unlocked after beating all 5 normal levels.
+            {6, "HIDDEN SECTOR", 1, 7, 11, 68.0f, 12.0f, 0.72f, 280.0f, 26, 7.0f, 12.0f, true, false}};
 
         // 11x7 ship silhouette (the reference spaceship sprite downsampled to
         // its 4x4 pixel units). Drawn in white and tinted with the chosen
@@ -232,7 +234,7 @@ namespace si
 
     const LevelConfig &GetLevelConfig(int level)
     {
-        return LEVELS[ClampInt(level - 1, 0, MAX_LEVEL - 1)];
+        return LEVELS[ClampInt(level - 1, 0, HIDDEN_LEVEL - 1)];
     }
 
     Game::Game(const std::string &playerName, Color shipColor)
@@ -390,14 +392,20 @@ namespace si
         return cfg->alienSpeed * (1.0f + 1.2f * cleared);
     }
 
-    // Same easter egg as Snake: a player named "kamolia" scores x50.
-    int Game::ScoreMultiplier() const
+    // Case-insensitive check for the special "kamolia" player.
+    bool Game::IsKamolia() const
     {
         std::string lower = playerName;
         std::transform(lower.begin(), lower.end(), lower.begin(),
                        [](unsigned char c)
                        { return (char)std::tolower(c); });
-        return lower == "kamolia" ? 50 : 1;
+        return lower == "kamolia";
+    }
+
+    // Same easter egg as Snake: a player named "kamolia" scores x50.
+    int Game::ScoreMultiplier() const
+    {
+        return IsKamolia() ? 50 : 1;
     }
 
     bool Game::BunkerShieldsDown() const
@@ -408,11 +416,11 @@ namespace si
         return true;
     }
 
-    void Game::ResetLevel(int level, int &scoreRef, int startingHigh)
+    void Game::ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives)
     {
         currentLevel = level;
         cfg = &GetLevelConfig(level);
-        lives = 3;
+        lives = std::max(1, startingLives);
         score = scoreRef;
         highScore = std::max(startingHigh, score);
 
@@ -530,9 +538,9 @@ namespace si
         }
     }
 
-    LevelOutcome Game::runLevel(int level, int &scoreRef, int startingHighScore)
+    LevelOutcome Game::runLevel(int level, int &scoreRef, int startingHighScore, int startingLives)
     {
-        ResetLevel(level, scoreRef, startingHighScore);
+        ResetLevel(level, scoreRef, startingHighScore, startingLives);
         LevelOutcome outcome = LevelOutcome::ExitToMenu;
 
         while (!WindowShouldClose())
@@ -776,8 +784,17 @@ namespace si
             a.position.y += dy;
             if (a.position.y + AlienHeight(a.type) >= 604.0f)
             {
-                TriggerGameOver();
-                return;
+                if (IsKamolia())
+                {
+                    // Kamolia cannot die: stop the alien at the bottom
+                    // instead of triggering game over.
+                    a.position.y = 604.0f - AlienHeight(a.type);
+                }
+                else
+                {
+                    TriggerGameOver();
+                    return;
+                }
             }
         }
     }
@@ -1247,6 +1264,9 @@ namespace si
     {
         if (endPhase != 0)
             return;
+        // Easter egg: "kamolia" cannot die.
+        if (IsKamolia())
+            return;
         lives--;
         Vector2 center = {playerX + SHIP_W / 2.0f, playerY + SHIP_H / 2.0f};
         SpawnExplosion(center, shipColor, 20, 240.0f);
@@ -1414,7 +1434,7 @@ namespace si
             if (!a.alive)
                 continue;
             Rectangle ar = AlienRect(a);
-            if (CheckCollisionRecs(ar, shipRect) || ar.y + ar.height >= 604.0f)
+            if ((CheckCollisionRecs(ar, shipRect) || ar.y + ar.height >= 604.0f) && !IsKamolia())
             {
                 TriggerGameOver();
                 return;
@@ -1668,7 +1688,10 @@ namespace si
         DrawShip(36.0f, 418.0f, 2.5f, shipColor);
         DrawText(playerName.c_str(), 82, 422, 20, WHITE);
 
-        DrawText(TextFormat("Level %d of %d", currentLevel, MAX_LEVEL), 36, 468, 18, LIGHTGRAY);
+        if (currentLevel > MAX_LEVEL)
+            DrawText("HIDDEN LEVEL", 36, 468, 18, cyan);
+        else
+            DrawText(TextFormat("Level %d of %d", currentLevel, MAX_LEVEL), 36, 468, 18, LIGHTGRAY);
         DrawText(cfg->name, 36, 494, 16, GRAY);
         if (ScoreMultiplier() > 1)
             DrawText(TextFormat("x%d score bonus!", ScoreMultiplier()), 36, 522, 16, yellow);
@@ -1783,7 +1806,7 @@ namespace si
     void Game::DrawIntroOverlay()
     {
         DrawRectangle(FIELD_X + 12, 12, 696, 676, Fade(bgGrey, 0.62f));
-        std::string title = TextFormat("LEVEL %02d", currentLevel);
+        std::string title = (currentLevel > MAX_LEVEL) ? "HIDDEN LEVEL" : TextFormat("LEVEL %02d", currentLevel);
         Vector2 tw = MeasureRetro(title.c_str(), 54.0f);
         DrawRetro(title.c_str(), FIELD_X + (FIELD_W - tw.x) / 2.0f, 286.0f, 54.0f, yellow);
 

@@ -509,7 +509,7 @@ void XO::playGameGUI_pvp()
 
         if (game_over)
         {
-            DrawText(msg.c_str(), 500, 150, 30, YELLOW);
+            menu_ui::DrawCenteredText(msg.c_str(), 150, 30, YELLOW);
 
             menu_ui::DrawMenuButton(continue_btn, "Continue", 25);
 
@@ -529,13 +529,14 @@ void XO::playGameGUI_pvp()
         else
         {
             string turn = p1_turn ? player1.getName() + "'s turn" : player2.getName() + "'s turn";
-            DrawText(turn.c_str(), 490, 150, 25, WHITE);
+            menu_ui::DrawCenteredText(turn.c_str(), 150, 25, WHITE);
         }
 
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
         menu_ui::DrawMenuButton(sfx_btn, mutedSFX ? "SFX ON" : "SFX OFF", 20, mutedSFX ? GREEN : RED);
         EndDrawing();
     }
+    lastResult = msg;
 }
 void XO::playGameGUI_ai_easy()
 {
@@ -704,7 +705,7 @@ void XO::playGameGUI_ai_easy()
 
         if (game_over)
         {
-            DrawText(msg.c_str(), 500, 150, 30, YELLOW);
+            menu_ui::DrawCenteredText(msg.c_str(), 150, 30, YELLOW);
 
             menu_ui::DrawMenuButton(continue_btn, "Continue", 25);
 
@@ -723,13 +724,14 @@ void XO::playGameGUI_ai_easy()
         }
         else
         {
-            DrawText(p1_turn ? "Your turn" : "AI thinking...", 500, 150, 25, WHITE);
+            menu_ui::DrawCenteredText(p1_turn ? "Your turn" : "AI thinking...", 150, 25, WHITE);
         }
 
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
         menu_ui::DrawMenuButton(sfx_btn, mutedSFX ? "SFX ON" : "SFX OFF", 20, mutedSFX ? GREEN : RED);
         EndDrawing();
     }
+    lastResult = msg;
 }
 void XO::playGameGUI_ai_hard()
 {
@@ -885,7 +887,7 @@ void XO::playGameGUI_ai_hard()
 
         if (game_over)
         {
-            DrawText(msg.c_str(), 500, 150, 30, YELLOW);
+            menu_ui::DrawCenteredText(msg.c_str(), 150, 30, YELLOW);
 
             menu_ui::DrawMenuButton(continue_btn, "Continue", 25);
 
@@ -903,13 +905,14 @@ void XO::playGameGUI_ai_hard()
         }
         else
         {
-            DrawText(p1_turn ? "Your turn" : "AI thinking...", 500, 150, 25, WHITE);
+            menu_ui::DrawCenteredText(p1_turn ? "Your turn" : "AI thinking...", 150, 25, WHITE);
         }
 
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
         menu_ui::DrawMenuButton(sfx_btn, mutedSFX ? "SFX ON" : "SFX OFF", 20, mutedSFX ? GREEN : RED);
         EndDrawing();
     }
+    lastResult = msg;
 }
 bool XO::GetWinCells(char Symbol, int cells[3][2])
 {

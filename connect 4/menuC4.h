@@ -12,6 +12,6 @@ int showAiMenu_c4();
 bool getPlayerName_c4(Player &p, const std::string &prompt);
 // return bool so caller can detect Back/cancel from the setup screens
 bool getPlayerSymbol_c4(Player &p, std::string prompt);
-int showPostGameMenu_c4(Player &p1, Player &p2);
+int showPostGameMenu_c4(Player &p1, Player &p2, const std::string &result = "");
 
 #endif

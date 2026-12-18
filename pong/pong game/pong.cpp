@@ -330,8 +330,13 @@ void Pong::playGame_pvp()
         ball.draw();
         DrawRectangleRec(paddle1Rect, c1);
         DrawRectangleRec(paddle2Rect, c2);
-        DrawText(TextFormat("%d", p1.getScore()), 600, 20, 40, WHITE);
-        DrawText(TextFormat("%d", p2.getScore()), 680, 20, 40, WHITE);
+        {
+            const char *s1 = TextFormat("%d", p1.getScore());
+            int w1 = MeasureText(s1, 40);
+            DrawText(s1, kCenterX - 18 - w1, 20, 40, WHITE);
+            const char *s2 = TextFormat("%d", p2.getScore());
+            DrawText(s2, kCenterX + 18, 20, 40, WHITE);
+        }
         if (countdownActive)
         {
             int countdown = GetCountdownSecondsLeft(countdownEnd);
@@ -350,48 +355,6 @@ void Pong::playGame_pvp()
         if (paused)
             menu_ui::DrawPauseOverlay();
         menu_ui::DrawMenuButton(pause_btn, menu_ui::PauseButtonLabel(), 20);
-        EndDrawing();
-    }
-    Rectangle continue_btn = {490, 550, 300, 60};
-    double gameOverTime = GetTime();
-
-    while (!WindowShouldClose())
-    {
-        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
-        {
-            Vector2 mouse = GetMousePosition();
-
-            if (CheckCollisionPointRec(mouse, mute_btn))
-                mutedBGm = !mutedBGm;
-
-            if (GetTime() - gameOverTime > 0.3)
-            {
-                if (CheckCollisionPointRec(mouse, continue_btn))
-                    break;
-            }
-        }
-
-        BeginDrawing();
-
-        ClearBackground({20, 20, 40, 255});
-
-        std::string winner = kamoliaWin
-                                 ? (kamoliaWinnerName + " wins! (obviously)")
-                                 : ((p1.getScore() >= threshold)
-                                        ? p1.getName() + " Wins!"
-                                        : p2.getName() + " Wins!");
-
-        int fontSize = 60;
-        int textWidth = MeasureText(winner.c_str(), fontSize);
-
-        DrawText(
-            winner.c_str(),
-            GetScreenWidth() / 2 - textWidth / 2,
-            GetScreenHeight() / 2 - 50,
-            fontSize,
-            GREEN);
-
-        menu_ui::DrawMenuButton(continue_btn, "Continue", 25);
         EndDrawing();
     }
 }
@@ -521,8 +484,13 @@ void Pong::playGame_ai()
         }
         DrawRectangleRec(paddle1Rect, c);
         DrawRectangleRec(aiRect, c2);
-        DrawText(TextFormat("%d", p1.getScore()), 600, 20, 40, WHITE);
-        DrawText(TextFormat("%d", ai.getScore()), 680, 20, 40, RED);
+        {
+            const char *s1 = TextFormat("%d", p1.getScore());
+            int w1 = MeasureText(s1, 40);
+            DrawText(s1, kCenterX - 18 - w1, 20, 40, WHITE);
+            const char *s2 = TextFormat("%d", ai.getScore());
+            DrawText(s2, kCenterX + 18, 20, 40, RED);
+        }
         if (countdownActive)
         {
             int countdown = GetCountdownSecondsLeft(countdownEnd);
@@ -541,47 +509,6 @@ void Pong::playGame_ai()
         if (paused)
             menu_ui::DrawPauseOverlay();
         menu_ui::DrawMenuButton(pause_btn, menu_ui::PauseButtonLabel(), 20);
-        EndDrawing();
-    }
-    Rectangle continue_btn = {490, 550, 300, 60};
-    double gameOverTime = GetTime();
-
-    while (!WindowShouldClose())
-    {
-        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
-        {
-            Vector2 mouse = GetMousePosition();
-
-            if (CheckCollisionPointRec(mouse, mute_btn))
-                mutedBGm = !mutedBGm;
-
-            if (GetTime() - gameOverTime > 0.3)
-            {
-                if (CheckCollisionPointRec(mouse, continue_btn))
-                    break;
-            }
-        }
-
-        BeginDrawing();
-
-        ClearBackground({20, 20, 40, 255});
-
-        std::string winner =
-            (p1.getScore() >= threshold)
-                ? p1.getName() + " Wins!"
-                : ai.getName() + " Wins!";
-
-        int fontSize = 60;
-        int textWidth = MeasureText(winner.c_str(), fontSize);
-
-        DrawText(
-            winner.c_str(),
-            GetScreenWidth() / 2 - textWidth / 2,
-            GetScreenHeight() / 2 - 50,
-            fontSize,
-            GREEN);
-
-        menu_ui::DrawMenuButton(continue_btn, "Continue", 25);
         EndDrawing();
     }
 }
