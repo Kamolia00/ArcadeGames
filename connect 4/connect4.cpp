@@ -390,8 +390,8 @@ void connect4::vs_ai_hard()
 void connect4::draw_board()
 {
     // consts
-    int startX = 342, startY = 100;
-    int cellSize = 85;
+    int startX = 374, startY = 92;
+    int cellSize = 76;
     int cols = 7, rows = 7;
     int gridWidth = cellSize * cols;
     int gridHeight = cellSize * rows;
@@ -419,7 +419,7 @@ void connect4::draw_board()
         {
             int cx = startX + j * cellSize + cellSize / 2;
             int cy = startY + i * cellSize + cellSize / 2;
-            int radius = 30;
+            int radius = 27;
 
             if (board[i][j] == 'X')
                 DrawCircle(cx, cy, radius, RED);
@@ -432,12 +432,12 @@ void connect4::draw_board()
 }
 void connect4::pvp_gui()
 {
-    Rectangle continue_btn = {950, 500, 300, 60};
+    Rectangle continue_btn = {490, 634, 300, 54};
     double gameOverTime = 0;
     char win = ' ';
     bool game_over = false;
     bool p1_turn = (p1.getSymbol() == 'X');
-    const int startX = 342, startY = 100, cell_size = 85;
+    const int startX = 374, startY = 92, cell_size = 76;
     const int gridHeight = cell_size * 7;
     string msg = " ";
 
@@ -562,12 +562,12 @@ void connect4::pvp_gui()
         if (animating)
         {
             Color c = (animSymbol == 'X') ? RED : (Color){255, 200, 0, 255};
-            DrawCircle(startX + animCol * cell_size + cell_size / 2, (int)animY, 30, c);
+            DrawCircle(startX + animCol * cell_size + cell_size / 2, (int)animY, 27, c);
         }
 
         if (game_over)
         {
-            DrawText(msg.c_str(), startX, startY - 70, 25, YELLOW);
+            menu_ui::DrawCenteredText(msg.c_str(), 24, 25, YELLOW);
             menu_ui::DrawMenuButton(continue_btn, "Continue", 25);
             int cells[4][2];
             if (getWinCells(win, cells))
@@ -583,21 +583,22 @@ void connect4::pvp_gui()
         else
         {
             string turn = p1_turn ? p1.getName() + "'s turn" : p2.getName() + "'s turn";
-            DrawText(turn.c_str(), startX, startY - 40, 25, WHITE);
+            menu_ui::DrawCenteredText(turn.c_str(), 52, 25, WHITE);
         }
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
         menu_ui::DrawMenuButton(sfx_btn, mutedSFX ? "SFX ON" : "SFX OFF", 20, mutedSFX ? GREEN : RED);
         EndDrawing();
     }
+    lastResult = msg;
 }
 void connect4::ai_ez_gui()
 {
-    Rectangle continue_btn = {950, 500, 300, 60};
+    Rectangle continue_btn = {490, 634, 300, 54};
     double gameOverTime = 0;
     char win = ' ';
     bool game_over = false;
     bool p1_turn = p1.getSymbol() == 'X';
-    const int startX = 342, startY = 100, cell_size = 85;
+    const int startX = 374, startY = 92, cell_size = 76;
     const int gridHeight = cell_size * 7;
     string msg = " ";
 
@@ -759,12 +760,12 @@ void connect4::ai_ez_gui()
         if (animating)
         {
             Color c = (animSymbol == 'X') ? RED : (Color){255, 200, 0, 255};
-            DrawCircle(startX + animCol * cell_size + cell_size / 2, (int)animY, 30, c);
+            DrawCircle(startX + animCol * cell_size + cell_size / 2, (int)animY, 27, c);
         }
 
         if (game_over)
         {
-            DrawText(msg.c_str(), startX, startY - 70, 25, YELLOW);
+            menu_ui::DrawCenteredText(msg.c_str(), 24, 25, YELLOW);
             menu_ui::DrawMenuButton(continue_btn, "Continue", 25);
             int cells[4][2];
             if (getWinCells(win, cells))
@@ -780,21 +781,22 @@ void connect4::ai_ez_gui()
         else
         {
             string turn = p1_turn ? p1.getName() + "'s turn" : "AI thinking...";
-            DrawText(turn.c_str(), startX, startY - 40, 25, WHITE);
+            menu_ui::DrawCenteredText(turn.c_str(), 52, 25, WHITE);
         }
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
         menu_ui::DrawMenuButton(sfx_btn, mutedSFX ? "SFX ON" : "SFX OFF", 20, mutedSFX ? GREEN : RED);
         EndDrawing();
     }
+    lastResult = msg;
 }
 void connect4::ai_hard_gui()
 {
-    Rectangle continue_btn = {950, 500, 300, 60};
+    Rectangle continue_btn = {490, 634, 300, 54};
     double gameOverTime = 0;
     char win = ' ';
     bool game_over = false;
     bool p1_turn = p1.getSymbol() == 'X';
-    const int startX = 342, startY = 100, cell_size = 85;
+    const int startX = 374, startY = 92, cell_size = 76;
     const int gridHeight = cell_size * 7;
     string msg = " ";
 
@@ -951,12 +953,12 @@ void connect4::ai_hard_gui()
         if (animating)
         {
             Color c = (animSymbol == 'X') ? RED : (Color){255, 200, 0, 255};
-            DrawCircle(startX + animCol * cell_size + cell_size / 2, (int)animY, 30, c);
+            DrawCircle(startX + animCol * cell_size + cell_size / 2, (int)animY, 27, c);
         }
 
         if (game_over)
         {
-            DrawText(msg.c_str(), startX, startY - 70, 25, YELLOW);
+            menu_ui::DrawCenteredText(msg.c_str(), 24, 25, YELLOW);
             menu_ui::DrawMenuButton(continue_btn, "Continue", 25);
             int cells[4][2];
             if (getWinCells(win, cells))
@@ -972,12 +974,13 @@ void connect4::ai_hard_gui()
         else
         {
             string turn = p1_turn ? p1.getName() + "'s turn" : "AI thinking...";
-            DrawText(turn.c_str(), startX, startY - 40, 25, WHITE);
+            menu_ui::DrawCenteredText(turn.c_str(), 52, 25, WHITE);
         }
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
         menu_ui::DrawMenuButton(sfx_btn, mutedSFX ? "SFX ON" : "SFX OFF", 20, mutedSFX ? GREEN : RED);
         EndDrawing();
     }
+    lastResult = msg;
 }
 bool connect4::getWinCells(char symbol, int cells[4][2])
 {

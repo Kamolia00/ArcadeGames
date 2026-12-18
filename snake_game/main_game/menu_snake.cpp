@@ -1,42 +1,18 @@
 #include <snake_game/main_game/menu_snake.h>
 #include <string>
 #include "ui/button_helpers.h"
-extern bool mutedBGm;
-extern Music bgm;
-extern Rectangle mute_btn;
-extern int STAR_COUNT;
-extern float starX[], starY[], starSpeed[], starSize[];
-extern float rocketX, rocketY, rocketSpeed;
+
 int showmenu_snake()
 {
     BeginDrawing();
     EndDrawing();
     Rectangle defualt_btn = {490, 250, 300, 60};
-    Rectangle lvl_btn = {490, 350, 300, 60};
-    Rectangle back_btn = {490, 450, 300, 60};
+    Rectangle lvl_btn = {490, 340, 300, 60};
+    Rectangle back_btn = {490, 430, 300, 60};
     while (!WindowShouldClose())
     {
-        UpdateMusicStream(bgm);
-        if (mutedBGm)
-            PauseMusicStream(bgm);
-        else
-            ResumeMusicStream(bgm);
-        for (int i = 0; i < STAR_COUNT; i++)
-        {
-            starY[i] -= starSpeed[i];
-            if (starY[i] < 0)
-            {
-                starY[i] = 720;
-                starX[i] = rand() % 1280;
-            }
-        }
-        rocketX += rocketSpeed;
-        rocketY -= rocketSpeed * 0.4f;
-        if (rocketX > 1400)
-        {
-            rocketX = -60;
-            rocketY = 600;
-        }
+        menu_ui::UpdateMenuMusic();
+        menu_ui::UpdateAnimatedMenuBackground();
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
         {
             Vector2 mousePos = GetMousePosition();
@@ -51,121 +27,43 @@ int showmenu_snake()
         }
 
         BeginDrawing();
-        ClearBackground({20, 20, 40, 225});
-        for (int i = 0; i < STAR_COUNT; i++)
-            DrawCircle(starX[i], starY[i], starSize[i], {255, 255, 255, 180});
-        DrawRectanglePro({rocketX, rocketY, 40, 20}, {20, 10}, -25.0f, DARKGRAY);
-        DrawTriangle({rocketX + 28, rocketY - 8}, {rocketX + 28, rocketY + 8}, {rocketX + 48, rocketY}, RED);
-        DrawTriangle({rocketX - 10, rocketY - 5}, {rocketX - 10, rocketY + 5}, {rocketX - 25, rocketY}, ORANGE);
-        DrawCircle(rocketX + 10, rocketY, 5, SKYBLUE);
-        DrawText("Snake Game", 520, 140, 40, WHITE);
+        menu_ui::DrawAnimatedMenuBackground();
+        menu_ui::DrawMenuTitle("Snake", 48, 110);
+        menu_ui::DrawCenteredText("Choose a game mode", 182, 22, LIGHTGRAY);
         menu_ui::DrawMenuButton(defualt_btn, "Free for all mode", 25);
         menu_ui::DrawMenuButton(lvl_btn, "Level based mode", 25);
         menu_ui::DrawMenuButton(back_btn, "Back", 25);
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
-
+        menu_ui::DrawMenuHint("Free for all: chase a high score   Level based: clear 3 levels", 530);
         EndDrawing();
     }
     return 0;
 }
+
 bool getPlayerName_snake(Snake &snake, const std::string &prompt)
 {
-    std::string name = "";
-    Rectangle back_btn = {490, 510, 300, 60};
-    Rectangle cont_btn = {490, 400, 300, 60};
-
-    BeginDrawing();
-    EndDrawing();
-    while (!WindowShouldClose())
+    std::string name;
+    if (menu_ui::RunNameEntryScreen("Snake", prompt, name))
     {
-        UpdateMusicStream(bgm);
-        if (mutedBGm)
-            PauseMusicStream(bgm);
-        else
-            ResumeMusicStream(bgm);
-        for (int i = 0; i < STAR_COUNT; i++)
-        {
-            starY[i] -= starSpeed[i];
-            if (starY[i] < 0)
-            {
-                starY[i] = 720;
-                starX[i] = rand() % 1280;
-            }
-        }
-        rocketX += rocketSpeed;
-        rocketY -= rocketSpeed * 0.4f;
-        if (rocketX > 1400)
-        {
-            rocketX = -60;
-            rocketY = 600;
-        }
-        int key = GetCharPressed();
-        if (IsKeyPressed(KEY_ENTER) and !name.empty())
-        {
-            snake.setName(name);
-            // signal success to caller
-            return true;
-        }
-        if (IsKeyPressed(KEY_ESCAPE))
-            return false;
-        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
-        {
-            Vector2 mouse_pos = GetMousePosition();
-            if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
-            if (CheckCollisionPointRec(mouse_pos, back_btn))
-            {
-                // consume the input for one frame so the main menu does not
-                // immediately receive the same mouse release (which shares
-                // the same button/position) and inadvertently act on it.
-                BeginDrawing();
-                EndDrawing();
-                return false;
-            }
-        }
-        if (IsKeyPressed(KEY_BACKSPACE) and !name.empty())
-        {
-            name.pop_back();
-        }
-        auto m = GetMousePosition();
-        if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) and CheckCollisionPointRec(m, cont_btn) and !name.empty())
-        {
-            snake.setName(name);
-            // signal success to caller
-            return true;
-        }
-        if (key >= 32 && key <= 125)
-            name += (char)key;
-        BeginDrawing();
-        ClearBackground({20, 20, 40, 225});
-        for (int i = 0; i < STAR_COUNT; i++)
-            DrawCircle(starX[i], starY[i], starSize[i], {255, 255, 255, 180});
-        DrawRectanglePro({rocketX, rocketY, 40, 20}, {20, 10}, -25.0f, DARKGRAY);
-        DrawTriangle({rocketX + 28, rocketY - 8}, {rocketX + 28, rocketY + 8}, {rocketX + 48, rocketY}, RED);
-        DrawTriangle({rocketX - 10, rocketY - 5}, {rocketX - 10, rocketY + 5}, {rocketX - 25, rocketY}, ORANGE);
-        DrawCircle(rocketX + 10, rocketY, 5, SKYBLUE);
-        DrawText((prompt + " Enter Your Name:").c_str(), 400, 280, 25, WHITE);
-        DrawText(name.c_str(), 400, 320, 25, WHITE);
-        // draw the Back button
-        menu_ui::DrawMenuButton(back_btn, "Back", 25);
-        menu_ui::DrawMenuButton(cont_btn, "Continue", 25);
-        menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
-
-        EndDrawing();
+        snake.setName(name);
+        return true;
     }
-    // window closed without confirming -> treat as cancel
     return false;
 }
+
 bool getPlayerColor_snake(Snake &snake, std::string prompt)
 {
+    (void)prompt;
     // four color option buttons and a Back button
-    Rectangle green_btn = {260, 300, 150, 60};
-    Rectangle red_btn = {440, 300, 150, 60};
-    Rectangle blue_btn = {620, 300, 150, 60};
-    Rectangle dark_btn = {800, 300, 150, 60};
-    Rectangle back_btn = {490, 450, 300, 60};
+    Rectangle green_btn = {260, 310, 150, 60};
+    Rectangle red_btn = {440, 310, 150, 60};
+    Rectangle blue_btn = {620, 310, 150, 60};
+    Rectangle dark_btn = {800, 310, 150, 60};
+    Rectangle back_btn = {490, 460, 300, 60};
 
-    int selected = -1; // no color initially selected
+    const Color colors[4] = {GREEN, RED, BLUE, DARKGREEN};
+    const char *labels[4] = {"GREEN", "RED", "BLUE", "DARKGREEN"};
+    int selected = -1;
 
     // wait one frame to clear previous input state
     BeginDrawing();
@@ -173,53 +71,20 @@ bool getPlayerColor_snake(Snake &snake, std::string prompt)
 
     while (!WindowShouldClose())
     {
-        UpdateMusicStream(bgm);
-        if (mutedBGm)
-            PauseMusicStream(bgm);
-        else
-            ResumeMusicStream(bgm);
-        for (int i = 0; i < STAR_COUNT; i++)
-        {
-            starY[i] -= starSpeed[i];
-            if (starY[i] < 0)
-            {
-                starY[i] = 720;
-                starX[i] = rand() % 1280;
-            }
-        }
-        rocketX += rocketSpeed;
-        rocketY -= rocketSpeed * 0.4f;
-        if (rocketX > 1400)
-        {
-            rocketX = -60;
-            rocketY = 600;
-        }
-        // handle keyboard input
+        menu_ui::UpdateMenuMusic();
+        menu_ui::UpdateAnimatedMenuBackground();
+
         if (IsKeyPressed(KEY_ESCAPE))
-        {
-            return false; // ESC -> return to main menu
-        }
+            return false;
 
         // number keys 1-4 to select colors
-        if (IsKeyPressed(KEY_ONE))
+        for (int i = 0; i < 4; i++)
         {
-            snake.setSymbol('g');
-            return true;
-        }
-        if (IsKeyPressed(KEY_TWO))
-        {
-            snake.setSymbol('r');
-            return true;
-        }
-        if (IsKeyPressed(KEY_THREE))
-        {
-            snake.setSymbol('b');
-            return true;
-        }
-        if (IsKeyPressed(KEY_FOUR))
-        {
-            snake.setSymbol('d');
-            return true;
+            if (IsKeyPressed(KEY_ONE + i))
+            {
+                snake.setSymbol(i == 0 ? 'g' : i == 1 ? 'r' : i == 2 ? 'b' : 'd');
+                return true;
+            }
         }
 
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
@@ -227,34 +92,16 @@ bool getPlayerColor_snake(Snake &snake, std::string prompt)
             Vector2 mouse_pos = GetMousePosition();
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
                 mutedBGm = !mutedBGm;
-            if (CheckCollisionPointRec(mouse_pos, green_btn))
+            const Rectangle buttons[4] = {green_btn, red_btn, blue_btn, dark_btn};
+            for (int i = 0; i < 4; i++)
             {
-                snake.setSymbol('g');
-                BeginDrawing();
-                EndDrawing();
-                return true;
-            }
-            if (CheckCollisionPointRec(mouse_pos, red_btn))
-            {
-                snake.setSymbol('r');
-                BeginDrawing();
-                EndDrawing();
-                return true;
-            }
-            if (CheckCollisionPointRec(mouse_pos, blue_btn))
-            {
-                snake.setSymbol('b');
-                BeginDrawing();
-                EndDrawing();
-                return true;
-            }
-            if (CheckCollisionPointRec(mouse_pos, dark_btn))
-            {
-                // use a symbol that isn't 'r','g' or 'b' so draw() falls back to DARKGREEN
-                snake.setSymbol('d');
-                BeginDrawing();
-                EndDrawing();
-                return true;
+                if (CheckCollisionPointRec(mouse_pos, buttons[i]))
+                {
+                    snake.setSymbol(i == 0 ? 'g' : i == 1 ? 'r' : i == 2 ? 'b' : 'd');
+                    BeginDrawing();
+                    EndDrawing();
+                    return true;
+                }
             }
             if (CheckCollisionPointRec(mouse_pos, back_btn))
             {
@@ -264,7 +111,6 @@ bool getPlayerColor_snake(Snake &snake, std::string prompt)
             }
         }
 
-        // track which button mouse is over for visual feedback
         Vector2 mouse_pos = GetMousePosition();
         selected = -1;
         if (CheckCollisionPointRec(mouse_pos, green_btn))
@@ -277,54 +123,61 @@ bool getPlayerColor_snake(Snake &snake, std::string prompt)
             selected = 3;
 
         BeginDrawing();
-        ClearBackground({20, 20, 40, 225});
-        for (int i = 0; i < STAR_COUNT; i++)
-            DrawCircle(starX[i], starY[i], starSize[i], {255, 255, 255, 180});
-        DrawRectanglePro({rocketX, rocketY, 40, 20}, {20, 10}, -25.0f, DARKGRAY);
-        DrawTriangle({rocketX + 28, rocketY - 8}, {rocketX + 28, rocketY + 8}, {rocketX + 48, rocketY}, RED);
-        DrawTriangle({rocketX - 10, rocketY - 5}, {rocketX - 10, rocketY + 5}, {rocketX - 25, rocketY}, ORANGE);
-        DrawCircle(rocketX + 10, rocketY, 5, SKYBLUE);
-        DrawText((prompt + " Choose Your Color:").c_str(), 420, 220, 25, WHITE);
-        DrawText("(or press 1-4, or ESC to go back)", 420, 250, 18, GRAY);
+        menu_ui::DrawAnimatedMenuBackground();
+        menu_ui::DrawMenuTitle("Snake", 40, 64);
 
-        DrawRectangleRec(green_btn, selected == 0 ? Color{50, 150, 200, 255} : DARKBLUE);
-        int gW = MeasureText("GREEN", 30);
-        DrawText("GREEN",
-                 green_btn.x + (green_btn.width - gW) / 2,
-                 green_btn.y + (green_btn.height - 30) / 2, 30, GREEN);
+        std::string promptLine = (snake.getName().empty() ? std::string("Player") : snake.getName()) +
+                                 ", choose your snake color:";
+        menu_ui::DrawCenteredText(promptLine.c_str(), 164, 26, WHITE);
 
-        DrawRectangleRec(red_btn, selected == 1 ? Color{50, 150, 200, 255} : DARKBLUE);
-        int rW = MeasureText("RED", 30);
-        DrawText("RED",
-                 red_btn.x + (red_btn.width - rW) / 2,
-                 red_btn.y + (red_btn.height - 30) / 2, 30, RED);
+        // Preview snake tinted with the hovered colour.
+        Color preview = selected >= 0 ? colors[selected] : GREEN;
+        const int segSize = 36;
+        const int gap = 4;
+        const int totalW = 4 * segSize + 3 * gap;
+        const int startX = (1280 - totalW) / 2;
+        const int previewY = 214;
+        for (int i = 0; i < 4; i++)
+        {
+            Rectangle seg = {(float)(startX + i * (segSize + gap)), (float)previewY,
+                             (float)segSize, (float)segSize};
+            DrawRectangleRounded(seg, 0.3f, 6, preview);
+        }
+        // Eyes on the head (rightmost segment).
+        int headX = startX + 3 * (segSize + gap) + segSize - 12;
+        DrawCircle(headX, previewY + 12, 4, WHITE);
+        DrawCircle(headX, previewY + 24, 4, WHITE);
+        DrawCircle(headX + 1, previewY + 12, 2, BLACK);
+        DrawCircle(headX + 1, previewY + 24, 2, BLACK);
 
-        DrawRectangleRec(blue_btn, selected == 2 ? Color{50, 150, 200, 255} : DARKBLUE);
-        int bW = MeasureText("BLUE", 30);
-        DrawText("BLUE",
-                 blue_btn.x + (blue_btn.width - bW) / 2,
-                 blue_btn.y + (blue_btn.height - 30) / 2, 30, BLUE);
+        menu_ui::DrawCenteredText("(or press 1-4, or ESC to go back)", 272, 18, GRAY);
 
-        DrawRectangleRec(dark_btn, selected == 3 ? Color{50, 150, 200, 255} : DARKBLUE);
-        int dW = MeasureText("DARKGREEN", 24);
-        DrawText("DARKGREEN",
-                 dark_btn.x + (dark_btn.width - dW) / 2,
-                 dark_btn.y + (dark_btn.height - 24) / 2, 24, DARKGREEN);
+        const Rectangle buttons[4] = {green_btn, red_btn, blue_btn, dark_btn};
+        for (int i = 0; i < 4; i++)
+        {
+            const Rectangle &btn = buttons[i];
+            DrawRectangleRec(btn, selected == i ? Color{50, 150, 200, 255} : Color{0, 0, 139, 255});
+            int fontSize = (i == 3) ? 24 : 30;
+            int textW = MeasureText(labels[i], fontSize);
+            DrawText(labels[i],
+                     btn.x + (btn.width - textW) / 2,
+                     btn.y + (btn.height - fontSize) / 2,
+                     fontSize, colors[i]);
+        }
 
-        // Back button
         menu_ui::DrawMenuButton(back_btn, "Back", 25);
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
-
         EndDrawing();
     }
-    // window closed without choosing -> treat as cancel
     return false;
 }
+
 int showPostGame_menu(bool won, bool levelComplete, int level, const std::map<std::string, int> &board)
 {
-
-    Rectangle play_btn = {WINDOW_WIDTH / 2 - 160, WINDOW_HEIGHT / 2 + 120, 140, 50};
-    Rectangle menu_btn = {WINDOW_WIDTH / 2 + 20, WINDOW_HEIGHT / 2 + 120, 140, 50};
+    Rectangle play_btn = {490, 480, 300, 56};
+    Rectangle menu_btn = {490, 552, 300, 56};
+    Rectangle single_menu_btn = {490, 500, 300, 60};
+    bool finalVictory = levelComplete && level == 3;
 
     // sort leaderboard descending
     std::vector<std::pair<std::string, int>> entries(board.begin(), board.end());
@@ -339,131 +192,58 @@ int showPostGame_menu(bool won, bool levelComplete, int level, const std::map<st
 
     while (!WindowShouldClose())
     {
-        UpdateMusicStream(bgm);
-        if (mutedBGm)
-            PauseMusicStream(bgm);
-        else
-            ResumeMusicStream(bgm);
-        for (int i = 0; i < STAR_COUNT; i++)
-        {
-            starY[i] -= starSpeed[i];
-            if (starY[i] < 0)
-            {
-                starY[i] = 720;
-                starX[i] = rand() % 1280;
-            }
-        }
-        rocketX += rocketSpeed;
-        rocketY -= rocketSpeed * 0.4f;
-        if (rocketX > 1400)
-        {
-            rocketX = -60;
-            rocketY = 600;
-        }
+        menu_ui::UpdateMenuMusic();
+        menu_ui::UpdateAnimatedMenuBackground();
+
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
         {
             Vector2 m = GetMousePosition();
             if (CheckCollisionPointRec(m, mute_btn))
                 mutedBGm = !mutedBGm;
-            if (CheckCollisionPointRec(m, play_btn))
-                return 1; // play again
-            if (CheckCollisionPointRec(m, menu_btn))
+            if (!finalVictory && CheckCollisionPointRec(m, play_btn))
+                return 1; // play again / next level
+            if (finalVictory && CheckCollisionPointRec(m, single_menu_btn))
+                return 0;
+            if (!finalVictory && CheckCollisionPointRec(m, menu_btn))
                 return 0; // main menu
         }
 
         BeginDrawing();
-        ClearBackground({20, 20, 40, 255});
-        ClearBackground({20, 20, 40, 225});
-        for (int i = 0; i < STAR_COUNT; i++)
-            DrawCircle(starX[i], starY[i], starSize[i], {255, 255, 255, 180});
-        DrawRectanglePro({rocketX, rocketY, 40, 20}, {20, 10}, -25.0f, DARKGRAY);
-        DrawTriangle({rocketX + 28, rocketY - 8}, {rocketX + 28, rocketY + 8}, {rocketX + 48, rocketY}, RED);
-        DrawTriangle({rocketX - 10, rocketY - 5}, {rocketX - 10, rocketY + 5}, {rocketX - 25, rocketY}, ORANGE);
-        DrawCircle(rocketX + 10, rocketY, 5, SKYBLUE);
-        // result
-        if (levelComplete && level == 3)
-        {
-            int w = MeasureText("You Beat All Levels!", 35);
-            DrawText("You Beat All Levels!", WINDOW_WIDTH / 2 - w / 2, 80, 35, GOLD);
+        menu_ui::DrawAnimatedMenuBackground();
+        menu_ui::DrawMenuTitle("Snake", 32, 40);
 
-            // leaderboard
-            DrawText("Leaderboard", WINDOW_WIDTH / 2 - 80, 160, 25, GOLD);
-            int top = std::min((int)entries.size(), 5);
-            for (int i = 0; i < top; i++)
-            {
-                const char *line = TextFormat("%d. %s - %d",
-                                              i + 1, entries[i].first.c_str(), entries[i].second);
-                int lw = MeasureText(line, 20);
-                DrawText(line, WINDOW_WIDTH / 2 - lw / 2, 200 + i * 30, 20, WHITE);
-            }
-
-            // only show Main Menu button for level 3 completion
-            menu_ui::DrawMenuButton(menu_btn, "Main Menu", 20);
-        }
+        if (finalVictory)
+            menu_ui::DrawCenteredText("YOU BEAT ALL LEVELS!", 104, 44, GOLD);
         else if (levelComplete)
-        {
-            // Level complete but not final level
-            int w = MeasureText("Level Complete!", 40);
-            DrawText("Level Complete!", WINDOW_WIDTH / 2 - w / 2, 80, 40, GOLD);
-
-            // leaderboard
-            DrawText("Leaderboard", WINDOW_WIDTH / 2 - 80, 160, 25, GOLD);
-            int top = std::min((int)entries.size(), 5);
-            for (int i = 0; i < top; i++)
-            {
-                const char *line = TextFormat("%d. %s - %d",
-                                              i + 1, entries[i].first.c_str(), entries[i].second);
-                int lw = MeasureText(line, 20);
-                DrawText(line, WINDOW_WIDTH / 2 - lw / 2, 200 + i * 30, 20, WHITE);
-            }
-
-            // buttons
-            menu_ui::DrawMenuButton(play_btn, "Next Level", 20);
-            menu_ui::DrawMenuButton(menu_btn, "Main Menu", 20);
-        }
+            menu_ui::DrawCenteredText("LEVEL COMPLETE!", 104, 44, GOLD);
         else if (won)
+            menu_ui::DrawCenteredText("YOU WIN!", 104, 44, GOLD);
+        else
+            menu_ui::DrawCenteredText("GAME OVER", 104, 44, RED);
+
+        // Centred leaderboard panel.
+        DrawRectangle(430, 200, 420, 250, {0, 0, 139, 255});
+        DrawRectangleLinesEx({430.0f, 200.0f, 420.0f, 250.0f}, 2.0f, {50, 150, 200, 255});
+        menu_ui::DrawCenteredText("LEADERBOARD", 216, 22, GOLD);
+        int top = std::min((int)entries.size(), 5);
+        if (top == 0)
+            menu_ui::DrawCenteredText("No scores yet", 280, 20, LIGHTGRAY);
+        for (int i = 0; i < top; i++)
         {
-            int w = MeasureText("You Win!", 40);
-            DrawText("You Win!", WINDOW_WIDTH / 2 - w / 2, 80, 40, GOLD);
+            const char *line = TextFormat("%d. %s - %d", i + 1, entries[i].first.c_str(), entries[i].second);
+            menu_ui::DrawCenteredText(line, 258 + i * 34, 20, WHITE);
+        }
 
-            // leaderboard
-            DrawText("Leaderboard", WINDOW_WIDTH / 2 - 80, 160, 25, GOLD);
-            int top = std::min((int)entries.size(), 5);
-            for (int i = 0; i < top; i++)
-            {
-                const char *line = TextFormat("%d. %s - %d",
-                                              i + 1, entries[i].first.c_str(), entries[i].second);
-                int lw = MeasureText(line, 20);
-                DrawText(line, WINDOW_WIDTH / 2 - lw / 2, 200 + i * 30, 20, WHITE);
-            }
-
-            // buttons
-            menu_ui::DrawMenuButton(play_btn, "Play Again", 20);
-            menu_ui::DrawMenuButton(menu_btn, "Main Menu", 20);
+        if (finalVictory)
+        {
+            menu_ui::DrawMenuButton(single_menu_btn, "Main Menu", 25);
         }
         else
         {
-            // Game Over
-            int w = MeasureText("Game Over", 40);
-            DrawText("Game Over", WINDOW_WIDTH / 2 - w / 2, 80, 40, RED);
-
-            // leaderboard
-            DrawText("Leaderboard", WINDOW_WIDTH / 2 - 80, 160, 25, GOLD);
-            int top = std::min((int)entries.size(), 5);
-            for (int i = 0; i < top; i++)
-            {
-                const char *line = TextFormat("%d. %s - %d",
-                                              i + 1, entries[i].first.c_str(), entries[i].second);
-                int lw = MeasureText(line, 20);
-                DrawText(line, WINDOW_WIDTH / 2 - lw / 2, 200 + i * 30, 20, WHITE);
-            }
-
-            // buttons
-            menu_ui::DrawMenuButton(play_btn, "Play Again", 20);
-            menu_ui::DrawMenuButton(menu_btn, "Main Menu", 20);
+            menu_ui::DrawMenuButton(play_btn, levelComplete ? "Next Level" : "Play Again", 25);
+            menu_ui::DrawMenuButton(menu_btn, "Main Menu", 25);
         }
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
-
         EndDrawing();
     }
     return 0;

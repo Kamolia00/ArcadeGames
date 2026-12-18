@@ -16,6 +16,7 @@ private:
     char board[3][3];
     bool checkWin(char symbol);
     bool checkDraw();
+    std::string lastResult;
     void displayBoard();
     void playerMove(Player &player);
     int minimax(bool isMax);
@@ -31,5 +32,6 @@ public:
     void playGameGUI_pvp();
     void playGameGUI_ai_easy();
     void playGameGUI_ai_hard();
+    const std::string &getResult() const { return lastResult; }
 };
 #endif

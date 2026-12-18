@@ -31,6 +31,7 @@ namespace si
     constexpr int BORDER_SIZE = 700;
     constexpr int BOTTOM_BAR_Y = 650;
     constexpr int MAX_LEVEL = 5;
+    constexpr int HIDDEN_LEVEL = 6;
     constexpr float POWERUP_DURATION = 12.0f;
 
     enum class LevelOutcome
@@ -92,7 +93,9 @@ namespace si
 
         // Runs one level. `score` is cumulative across the campaign and is
         // updated in place. `startingHighScore` is used for the HUD only.
-        LevelOutcome runLevel(int level, int &score, int startingHighScore);
+        // `startingLives` lets the hidden level carry lives over without resetting.
+        LevelOutcome runLevel(int level, int &score, int startingHighScore, int startingLives = 3);
+        int LivesLeft() const { return lives; }
 
     private:
         struct Alien
@@ -234,7 +237,7 @@ namespace si
         void UnloadAssets();
         void PlaySfx(int index, float volume = 1.0f);
 
-        void ResetLevel(int level, int &scoreRef, int startingHigh);
+        void ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives);
         void Update(float dt);
         void UpdatePlayer(float dt);
         void UpdateAliens(float dt);
@@ -271,6 +274,7 @@ namespace si
         int BossPhaseForHp() const;
         float CurrentAlienSpeed() const;
         int ScoreMultiplier() const;
+        bool IsKamolia() const;
         bool BunkerShieldsDown() const;
 
         void Draw();
