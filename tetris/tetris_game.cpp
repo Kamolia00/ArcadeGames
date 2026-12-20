@@ -134,31 +134,7 @@ namespace
         return false;
     }
 
-    void DrawNameBox(const std::string &name)
-    {
-        const int x = 490;
-        const int y = 540;
-        const int w = 300;
-        const int h = 50;
-
-        DrawRectangle(x, y, w, h, tetris::uiPanel);
-        DrawRectangleLinesEx({(float)x, (float)y, (float)w, (float)h}, 2, tetris::uiAccent);
-
-        if (name.empty())
-        {
-            DrawText("Type your name...", x + 12, y + 14, 22, GRAY);
-            return;
-        }
-
-        DrawText(name.c_str(), x + 12, y + 14, 22, WHITE);
-        if (fmod(GetTime(), 1.0) < 0.5)
-        {
-            int textWidth = MeasureText(name.c_str(), 22);
-            DrawRectangle(x + 12 + textWidth + 2, y + 14, 2, 22, WHITE);
-        }
-    }
-
-    bool ShowTetrisStartScreen(std::string &name)
+    bool ShowTetrisStartScreen(const std::string &name)
     {
         Rectangle start_btn = {490, 610, 140, 50};
         Rectangle back_btn = {670, 610, 140, 50};
@@ -176,19 +152,9 @@ namespace
         {
             UpdateMenuMusic();
 
-            int key = GetCharPressed();
-            while (key > 0)
-            {
-                if (key >= 32 && key <= 125 && name.size() < 16)
-                    name += (char)key;
-                key = GetCharPressed();
-            }
-            if (IsKeyPressed(KEY_BACKSPACE) && !name.empty())
-                name.pop_back();
-
             if (IsKeyPressed(KEY_ESCAPE))
                 return false;
-            if (IsKeyPressed(KEY_ENTER) && !name.empty())
+            if (IsKeyPressed(KEY_ENTER))
                 return true;
 
             if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
@@ -198,7 +164,7 @@ namespace
                     mutedBGm = !mutedBGm;
                 if (CheckCollisionPointRec(mouse, back_btn))
                     return false;
-                if (CheckCollisionPointRec(mouse, start_btn) && !name.empty())
+                if (CheckCollisionPointRec(mouse, start_btn))
                     return true;
             }
 
@@ -223,12 +189,14 @@ namespace
             DrawPanelBox(rightX, boxY, boxW, boxH);
             DrawLeaderboard(tetris_leaderboard, rightX + 24, boxY + 20, 28, 20);
 
-            const char *label = "Enter your name to start:";
-            int labelWidth = MeasureText(label, 24);
-            DrawText(label, 1280 / 2 - labelWidth / 2, 505, 24, WHITE);
-            DrawNameBox(name);
+            const std::string playerLabel = "Player: " + name;
+            const int labelWidth = MeasureText(playerLabel.c_str(), 26);
+            DrawText(playerLabel.c_str(), 1280 / 2 - labelWidth / 2, 518, 26, GOLD);
+            const char *nameHint = "Your login name is used on the leaderboard";
+            const int hintWidth = MeasureText(nameHint, 16);
+            DrawText(nameHint, 1280 / 2 - hintWidth / 2, 560, 16, LIGHTGRAY);
 
-            menu_ui::DrawMenuButton(start_btn, "Start", 24, name.empty() ? GRAY : WHITE);
+            menu_ui::DrawMenuButton(start_btn, "Start", 24);
             menu_ui::DrawMenuButton(back_btn, "Back", 24);
             menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
 
@@ -446,7 +414,7 @@ void playTetris()
     BeginDrawing();
     EndDrawing();
 
-    std::string name;
+    std::string name = menu_ui::GetLoggedInPlayerName();
     bool goToMenu = false;
 
     while (!WindowShouldClose() && !goToMenu)

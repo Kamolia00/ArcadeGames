@@ -147,13 +147,8 @@ int showPostGameMenu_c4(Player &p1, Player &p2, const std::string &result)
 
 bool getPlayerName_c4(Player &p, const std::string &prompt)
 {
-    string name;
-    if (menu_ui::RunNameEntryScreen("Connect 4", prompt, name))
-    {
-        p.setName(name);
-        return true;
-    }
-    return false;
+    p.setName(menu_ui::PlayerNameForPrompt(prompt));
+    return true;
 }
 
 // now returns bool: true = symbol chosen, false = user pressed Back/ESC

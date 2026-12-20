@@ -42,6 +42,8 @@ add_executable(ArcadeGames
         space_invaders/space_invaders.h
         space_invaders/game.cpp
         space_invaders/menu.cpp
+        auth/local_auth.cpp auth/local_auth.h
+        auth/login_screen.cpp auth/login_screen.h
 )
 
 target_link_libraries(ArcadeGames raylib winmm gdi32 opengl32)

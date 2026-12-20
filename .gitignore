@@ -6,3 +6,4 @@ build-*/
 
 # Packaged game output
 dist/
+users.txt

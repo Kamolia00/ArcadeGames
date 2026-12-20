@@ -17,7 +17,7 @@ This is a native desktop app: it runs as a regular Windows executable with no br
 
 ### Space Invaders
 
-Choose **Solo** or **Co-op (2 Players)**, then enter the pilot name(s) and pick a ship colour (GREEN, RED, BLUE or DARKGREEN) for each pilot. Both modes fight through five levels:
+Choose **Solo** or **Co-op (2 Players)** and pick a ship colour (GREEN, RED, BLUE or DARKGREEN) for each pilot. Player 1 uses your login name automatically; local Player 2 is called `Player 2`. Both modes fight through five levels:
 
 | Level | Challenge |
 |-------|-----------|
@@ -59,6 +59,34 @@ Destroyed aliens can drop timed power-ups: **2X** damage, **2B** double shot, or
 | Down or S | Soft drop |
 | P | Pause / resume |
 | Esc | Back to menu |
+
+## Desktop login (local accounts)
+
+The native Windows GUI build (desktop only, not the web build) shows a **Log In** screen before the arcade menu. Accounts are tracked locally in a plain text file next to `ArcadeGames.exe`:
+
+```text
+dist/users.txt
+```
+
+One account per line:
+
+```text
+username|password
+```
+
+- On startup, and again before every login/register attempt, the game reloads `users.txt` from disk.
+- Default account: **username `kamolia`, password `676769`**. It is added automatically to `users.txt` whenever it is missing.
+- Existing matching username + password logs in and opens the main menu.
+- No match shows **"No account found with that username and password. Please create a new account."**
+- Click **Create Account** (or press Tab to move between fields, Enter to submit) to append a new account to `users.txt` and log in immediately.
+- Username rules: 3-20 letters, numbers or `_`; case-insensitive. Password rules: 4-32 characters, cannot contain `|`.
+- Taking an existing username shows "That username already exists. Please log in instead."
+- The signed-in username is shown at the top-right of the main menu.
+- Games no longer ask for a username: **every game uses your login name automatically**. In local PvP/Co-op the second player is simply called `Player 2`.
+
+> The local text file stores passwords in plain text as requested; it is only for local desktop login. Web builds skip this file completely and use Firebase instead (see the `firebase-test` branch).
+
+This feature is on the local `local-login-test` branch and has not been pushed/merged into `gui` yet.
 
 ## Requirements
 

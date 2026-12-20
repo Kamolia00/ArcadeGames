@@ -189,96 +189,6 @@ namespace si
             return 0;
         }
 
-        bool ShowNameScreen(std::string &name, const char *label = "Enter your pilot name:")
-        {
-            Rectangle backBtn = {490, 500, 300, 60};
-            Rectangle contBtn = {490, 412, 300, 60};
-
-            while (!WindowShouldClose())
-            {
-                UpdateSpaceMusic();
-
-                int key = GetCharPressed();
-                while (key > 0)
-                {
-                    if (key >= 32 && key <= 125 && name.size() < 14)
-                        name += (char)key;
-                    key = GetCharPressed();
-                }
-                if (IsKeyPressed(KEY_BACKSPACE) && !name.empty())
-                    name.pop_back();
-                if (IsKeyPressed(KEY_ESCAPE))
-                    return false;
-
-                if (IsKeyPressed(KEY_ENTER) && !name.empty())
-                {
-                    BeginDrawing();
-                    EndDrawing();
-                    return true;
-                }
-
-                if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
-                {
-                    Vector2 mouse = GetMousePosition();
-                    if (CheckCollisionPointRec(mouse, mute_btn))
-                        mutedBGm = !mutedBGm;
-                    if (CheckCollisionPointRec(mouse, backBtn))
-                    {
-                        BeginDrawing();
-                        EndDrawing();
-                        return false;
-                    }
-                    if (CheckCollisionPointRec(mouse, contBtn) && !name.empty())
-                    {
-                        BeginDrawing();
-                        EndDrawing();
-                        return true;
-                    }
-                }
-
-                BeginDrawing();
-                DrawMenuBackground();
-                DrawTitle(84.0f, 56.0f);
-
-                const char *subtitle = "5 LEVELS - 1 BOSS - RANDOM POWER-UPS";
-                Vector2 sw = MeasureRetro(subtitle, 20.0f);
-                DrawRetro(subtitle, (WINDOW_W - sw.x) / 2.0f, 172.0f, 20.0f, LIGHTGRAY);
-
-                Vector2 lw = MeasureRetro(label, 26.0f);
-                DrawRetro(label, (WINDOW_W - lw.x) / 2.0f, 284.0f, 26.0f, WHITE);
-
-                const int boxX = 440;
-                const int boxY = 326;
-                const int boxW = 400;
-                const int boxH = 54;
-                DrawPanelBox(boxX, boxY, boxW, boxH);
-                if (name.empty())
-                {
-                    DrawText("Type your name...", boxX + 14, boxY + 15, 24, GRAY);
-                }
-                else
-                {
-                    DrawText(name.c_str(), boxX + 14, boxY + 15, 24, WHITE);
-                    if (fmod(GetTime(), 1.0) < 0.5)
-                    {
-                        int nameW = MeasureText(name.c_str(), 24);
-                        DrawRectangle(boxX + 16 + nameW, boxY + 15, 2, 24, WHITE);
-                    }
-                }
-
-                menu_ui::DrawMenuButton(contBtn, "Continue", 25, name.empty() ? GRAY : WHITE);
-                menu_ui::DrawMenuButton(backBtn, "Back", 25);
-                menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
-
-                const char *hint = "Enter = Continue   Esc = Back";
-                int hw = MeasureText(hint, 18);
-                DrawText(hint, (WINDOW_W - hw) / 2, 590, 18, GRAY);
-
-                EndDrawing();
-            }
-            return false;
-        }
-
         bool ShowColorScreen(const std::string &name, Color &shipColor)
         {
             Rectangle greenBtn = {260, 310, 150, 60};
@@ -553,8 +463,8 @@ void playSpaceInvaders()
     BeginDrawing();
     EndDrawing();
 
-    std::string name1;
-    std::string name2;
+    std::string name1 = menu_ui::GetLoggedInPlayerName();
+    std::string name2 = "Player 2";
     Color color1 = GREEN;
     Color color2 = BLUE;
     bool exitToMenu = false;
@@ -566,44 +476,29 @@ void playSpaceInvaders()
             break;
         bool coop = (mode == 2);
 
-        // Setup: P1 name -> P1 colour -> (co-op) P2 name -> P2 colour.
+        // Setup: P1 colour -> (co-op) P2 colour. Names come from the login.
         bool cancel = false;
-        int step = 0;
-        while (!cancel && step < 4 && !WindowShouldClose())
+        int step = 0; // 0 = P1 colour, 1 = P2 colour (co-op only)
+        while (!cancel && step < (coop ? 2 : 1) && !WindowShouldClose())
         {
             if (step == 0)
             {
-                if (ShowNameScreen(name1, coop ? "Player 1 - enter your pilot name:"
-                                               : "Enter your pilot name:"))
-                    step = 1;
+                if (ShowColorScreen(name1, color1))
+                    step = coop ? 1 : 2;
                 else
                     cancel = true; // back -> mode select
-            }
-            else if (step == 1)
-            {
-                if (ShowColorScreen(name1, color1))
-                    step = coop ? 2 : 4;
-                else
-                    step = 0; // back -> P1 name
-            }
-            else if (step == 2)
-            {
-                if (ShowNameScreen(name2, "Player 2 - enter your pilot name:"))
-                    step = 3;
-                else
-                    step = 1; // back -> P1 colour
             }
             else
             {
                 if (ShowColorScreen(name2, color2))
-                    step = 4;
+                    step = 2;
                 else
-                    step = 2; // back -> P2 name
+                    step = 0; // back -> P1 colour
             }
         }
         if (WindowShouldClose())
             break;
-        if (cancel || step < 4)
+        if (cancel || step < (coop ? 2 : 1))
             continue;
 
         std::string teamName = coop ? (name1 + " & " + name2) : name1;

@@ -17,8 +17,13 @@
 #include "ui/button_helpers.h"
 #include <cstdlib>
 #include <ctime>
+#ifndef PLATFORM_WEB
+#include "auth/local_auth.h"
+#include "auth/login_screen.h"
+#endif
 
 Font font;
+std::string currentArcadeUser;
 bool mutedBGm = false;
 Rectangle mute_btn = {20, 660, 100, 40};
 Rectangle sfx_btn = {140, 660, 120, 40};
@@ -102,7 +107,17 @@ int showmenu_main()
         menu_ui::DrawMenuButton(pong_btn, "Pong", 25);
         menu_ui::DrawMenuButton(tetris_btn, "Tetris", 25);
         menu_ui::DrawMenuButton(space_btn, "Space Invaders", 24);
-        menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
+        const char *muteLabel = mutedBGm ? "SOUND" : "MUTE";
+        const Color muteColor = mutedBGm ? GREEN : RED;
+        menu_ui::DrawMenuButton(mute_btn, muteLabel, 20, muteColor);
+#ifndef PLATFORM_WEB
+        if (!currentArcadeUser.empty())
+        {
+            const std::string userLabel = "Player: " + currentArcadeUser;
+            const int userWidth = MeasureText(userLabel.c_str(), 18);
+            DrawText(userLabel.c_str(), 1280 - userWidth - 20, 20, 18, LIGHTGRAY);
+        }
+#endif
 
         EndDrawing();
     }
@@ -138,6 +153,16 @@ int main()
     SetMusicVolume(bgm, 0.5f);
     PlayMusicStream(bgm);
     font = LoadFont("C:/Windows/Fonts/arial.ttf");
+
+#ifndef PLATFORM_WEB
+    LocalAuth localAuth("users.txt");
+    if (!ShowLoginScreen(localAuth, currentArcadeUser))
+    {
+        CloseAudioDevice();
+        CloseWindow();
+        return 0;
+    }
+#endif
 
     while (!WindowShouldClose())
     {
