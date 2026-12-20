@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Public profile: username is fixed at registration.
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username', 'usernameLower', 'createdAt'])
+        && request.resource.data.username is string
+        && request.resource.data.usernameLower is string
+        && request.resource.data.usernameLower == request.resource.data.username.lower()
+        && request.resource.data.usernameLower.size() >= 3
+        && request.resource.data.usernameLower.size() <= 20;
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username', 'usernameLower', 'createdAt']);
+      allow delete: if false;
+    }
+
+    // One best entry per signed-in user per game board.
+    match /leaderboards/{game}/entries/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username', 'score', 'level', 'updatedAt'])
+        && request.resource.data.username is string
+        && request.resource.data.username.size() <= 40
+        && request.resource.data.score is number
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 99999999
+        && request.resource.data.level is number
+        && request.resource.data.level >= 0
+        && request.resource.data.level <= 999;
+      allow delete: if false;
+    }
+  }
+}

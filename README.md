@@ -4,6 +4,74 @@ A collection of classic arcade games built with C++ and [raylib](https://www.ray
 
 🌐 **Play it online:** [https://kamolia00.github.io/ArcadeGames/](https://kamolia00.github.io/ArcadeGames/)
 
+## Login (web build)
+
+The web build now opens a **Log In** screen before the arcade menu and blocks all game input until the player signs in.
+
+- Enter a username and password and press **Log In**.
+- If the account exists and the password is correct, the overlay closes and the game unlocks.
+- If no matching account exists, it says **"No account found with that username and password. Please create a new account."** and highlights the **Create Account** button.
+- Click **Create Account**, pick a username/password (username: 3-20 letters, numbers or `_`; password: at least 6 characters), and the new account is created and logged in automatically.
+- Taking an existing username shows "That username already exists. Please log in instead."
+- A small **Log Out (username)** button appears at the top-right while signed in; logging out returns to the login screen and resets the game to the main menu.
+
+### Hosted Firebase mode
+
+The web login uses one Firebase project: **Firebase Authentication** for username/password accounts and **Cloud Firestore** for profiles + the global leaderboard.
+
+1. In the Firebase console create **one project** (Spark/free plan, no card needed) and add a **Web app**.
+2. Copy the Web app config into `firebase-config.js`, replacing every `REPLACE_WITH_...` value.
+3. **Authentication -> Sign-in method**: enable **Email/Password** only. Do not enable email verification.
+4. **Firestore Database**: create the default database in production mode.
+5. Publish the security rules from `firestore.rules` (paste them in **Firestore -> Rules**, or edit `.firebaserc` and run `firebase deploy --only firestore:rules`).
+6. Rebuild or reload the web page. The badge on the login card changes from **LOCAL TEST MODE** to **FIREBASE CONNECTED**.
+
+How usernames work without email:
+
+- Firebase Auth needs an email-shaped login, so the page maps `username` -> `username@users.arcadegames.app` internally.
+- That alias is never shown, no email is sent, and no verification is used.
+- The lowercase username is the identity: `Kamal` and `kamal` are the same account.
+- Because there is no real email, password-reset emails cannot work; forgotten web passwords are unrecoverable for now.
+
+Firestore layout used by the web page:
+
+```text
+users/{uid}
+  username, usernameLower, createdAt
+
+leaderboards/{gameKey}/entries/{uid}
+  username, score, level, updatedAt
+```
+
+### Local test mode (no Firebase needed)
+
+While `firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The login card clearly shows **LOCAL TEST MODE - no Firebase connected yet**. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
+
+### Global leaderboard API
+
+The web page exposes JavaScript helpers for game-over screens (call from C++ with `EM_ASM` on `PLATFORM_WEB`, or from DOM code):
+
+```js
+// Signed-in account; saves only if this score is the player's new best.
+await arcadeLeaderboard.submitScore("space_invaders_solo", 12500, 3);
+
+// For local co-op, pass the team name as the 4th argument:
+await arcadeLeaderboard.submitScore("space_invaders_coop", 18000, 4, "Pilot1 & Pilot2");
+
+// Top scores, highest first.
+const top = await arcadeLeaderboard.getTop("space_invaders_solo", 50);
+```
+
+### Running the Firebase test branch locally
+
+```powershell
+cd D:\ArcadeGames-web
+python -m http.server 8000
+# open http://localhost:8000/
+```
+
+This branch is `firebase-test` and is intentionally not pushed/merged into `web` yet.
+
 ## Games
 
 | Game | Modes |

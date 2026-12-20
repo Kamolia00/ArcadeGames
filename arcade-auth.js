@@ -1,0 +1,604 @@
+// Firebase username/password login + global leaderboard for the web build.
+//
+// Firebase Auth requires an email-shaped login, so each username is mapped to
+// a hidden internal address: <lowercase_username>@users.arcadegames.app
+// No email field is shown, no verification email is ever sent, and usernames
+// are unique because Firebase Auth enforces unique internal addresses.
+//
+// If firebase-config.js still has placeholders, a local test backend backed by
+// localStorage is used instead so the UI flow can be tested offline.
+
+const FIREBASE_VERSION = "11.0.0";
+const FIREBASE_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
+const USER_ALIAS_DOMAIN = "users.arcadegames.app";
+
+const TEST_USERS_KEY = "arcadeTestUsersV1";
+const TEST_SESSION_KEY = "arcadeTestSessionV1";
+const TEST_BOARDS_KEY = "arcadeTestLeaderboardsV1";
+
+const overlay = document.getElementById("authOverlay");
+const form = document.getElementById("authForm");
+const heading = document.getElementById("authHeading");
+const subtitle = document.getElementById("authSub");
+const usernameInput = document.getElementById("authUsername");
+const passwordInput = document.getElementById("authPassword");
+const submitBtn = document.getElementById("authSubmit");
+const switchBtn = document.getElementById("authSwitch");
+const messageEl = document.getElementById("authMessage");
+const backendBadge = document.getElementById("authBackendBadge");
+const logoutBtn = document.getElementById("logoutBtn");
+const canvas = document.getElementById("canvas");
+
+const firebaseConfig = window.ARCADE_FIREBASE_CONFIG || {};
+const REQUIRED_CONFIG_KEYS = ["apiKey", "authDomain", "projectId", "appId"];
+
+function configIsComplete(cfg) {
+  return REQUIRED_CONFIG_KEYS.every((key) => {
+    const value = cfg && cfg[key];
+    return typeof value === "string" && value.length > 0 && !value.includes("REPLACE_WITH");
+  });
+}
+
+function normalizeUsername(raw) {
+  return String(raw || "").trim().toLowerCase();
+}
+
+function validUsername(username) {
+  return /^[a-z0-9_]{3,20}$/.test(username);
+}
+
+function toAlias(username) {
+  return `${username}@${USER_ALIAS_DOMAIN}`;
+}
+
+function makeError(code, message) {
+  const error = new Error(message || code);
+  error.code = code;
+  return error;
+}
+
+function readJsonStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Local test backend (used only while firebase-config.js has placeholders)
+// ---------------------------------------------------------------------------
+function createLocalTestBackend() {
+  function loadUsers() {
+    return readJsonStorage(TEST_USERS_KEY, {});
+  }
+
+  function saveUsers(users) {
+    localStorage.setItem(TEST_USERS_KEY, JSON.stringify(users));
+  }
+
+  function loadBoards() {
+    return readJsonStorage(TEST_BOARDS_KEY, {});
+  }
+
+  function saveBoards(boards) {
+    localStorage.setItem(TEST_BOARDS_KEY, JSON.stringify(boards));
+  }
+
+  return {
+    kind: "local-test",
+    label: "LOCAL TEST MODE - no Firebase connected yet",
+
+    async restore() {
+      const session = localStorage.getItem(TEST_SESSION_KEY);
+      const users = loadUsers();
+      if (session && users[session]) {
+        return { username: users[session].username };
+      }
+      return null;
+    },
+
+    async login(username, password) {
+      const users = loadUsers();
+      const account = users[username];
+      if (!account || account.password !== password) {
+        throw makeError("auth/invalid-credential", "No matching account");
+      }
+      localStorage.setItem(TEST_SESSION_KEY, username);
+      return { username: account.username };
+    },
+
+    async register(username, password) {
+      const users = loadUsers();
+      if (users[username]) {
+        throw makeError("auth/email-already-in-use", "Username already exists");
+      }
+      // Test mode only: localStorage is not secure storage.
+      users[username] = { username, password };
+      saveUsers(users);
+      localStorage.setItem(TEST_SESSION_KEY, username);
+      return { username };
+    },
+
+    async logout() {
+      localStorage.removeItem(TEST_SESSION_KEY);
+    },
+
+    async submitScore(gameKey, score, level = 0, displayName = null) {
+      const session = localStorage.getItem(TEST_SESSION_KEY);
+      if (!session) return false;
+
+      const boards = loadBoards();
+      const board = boards[gameKey] || {};
+      const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+      const existing = board[session];
+
+      if (!existing || cleanScore > existing.score) {
+        board[session] = {
+          username: displayName || session,
+          score: cleanScore,
+          level: Math.max(0, Math.floor(Number(level) || 0)),
+          updatedAt: Date.now()
+        };
+        boards[gameKey] = board;
+        saveBoards(boards);
+      }
+      return true;
+    },
+
+    async getTop(gameKey, max = 50) {
+      const board = loadBoards()[gameKey] || {};
+      return Object.values(board)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, max);
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Firebase backend (Auth + Firestore)
+// ---------------------------------------------------------------------------
+async function createFirebaseBackend(cfg) {
+  const [appSdk, authSdk, dbSdk] = await Promise.all([
+    import(`${FIREBASE_CDN}/firebase-app.js`),
+    import(`${FIREBASE_CDN}/firebase-auth.js`),
+    import(`${FIREBASE_CDN}/firebase-firestore.js`)
+  ]);
+
+  const app = appSdk.initializeApp(cfg);
+  const auth = authSdk.getAuth(app);
+  const db = dbSdk.getFirestore(app);
+
+  try {
+    await authSdk.setPersistence(auth, authSdk.browserLocalPersistence);
+  } catch (err) {
+    console.warn("[Arcade auth] Local persistence unavailable, using session default.", err);
+  }
+
+  let currentUser = null;
+
+  async function profileFromAuthUser(user) {
+    if (!user) return null;
+
+    let username = user.email ? user.email.split("@")[0] : "player";
+    let best = {};
+    try {
+      const snap = await dbSdk.getDoc(dbSdk.doc(db, "users", user.uid));
+      if (snap.exists()) {
+        const data = snap.data();
+        if (typeof data.username === "string" && data.username) username = data.username;
+        if (data.best && typeof data.best === "object") best = data.best;
+      }
+    } catch (err) {
+      // Login still works from Auth even if the profile document is not readable.
+      console.warn("[Arcade auth] Could not load user profile.", err);
+    }
+
+    return { uid: user.uid, username, best };
+  }
+
+  return {
+    kind: "firebase",
+    label: "FIREBASE CONNECTED",
+
+    async restore() {
+      const user = await new Promise((resolve, reject) => {
+        let settled = false;
+        const unsubscribe = authSdk.onAuthStateChanged(
+          auth,
+          (u) => {
+            if (settled) return;
+            settled = true;
+            unsubscribe();
+            resolve(u);
+          },
+          (err) => {
+            if (settled) return;
+            settled = true;
+            reject(err);
+          }
+        );
+      });
+      currentUser = await profileFromAuthUser(user);
+      return currentUser;
+    },
+
+    async login(username, password) {
+      const cred = await authSdk.signInWithEmailAndPassword(auth, toAlias(username), password);
+      currentUser = await profileFromAuthUser(cred.user);
+      return currentUser;
+    },
+
+    async register(username, password) {
+      const cred = await authSdk.createUserWithEmailAndPassword(auth, toAlias(username), password);
+
+      try {
+        await dbSdk.setDoc(dbSdk.doc(db, "users", cred.user.uid), {
+          username,
+          usernameLower: username,
+          createdAt: dbSdk.serverTimestamp()
+        });
+      } catch (err) {
+        // Auth account exists now; keep the player logged in even if the
+        // optional Firestore profile write failed (for example, rules not
+        // published yet). Leaderboard writes will still require Firestore.
+        console.warn("[Arcade auth] Could not create Firestore profile.", err);
+      }
+
+      currentUser = { uid: cred.user.uid, username, best: {} };
+      return currentUser;
+    },
+
+    async logout() {
+      await authSdk.signOut(auth);
+      currentUser = null;
+    },
+
+    async submitScore(gameKey, score, level = 0, displayName = null) {
+      if (!currentUser) return false;
+
+      const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+      const cleanLevel = Math.max(0, Math.floor(Number(level) || 0));
+      const entryRef = dbSdk.doc(db, "leaderboards", gameKey, "entries", currentUser.uid);
+
+      await dbSdk.runTransaction(db, async (tx) => {
+        const existing = await tx.get(entryRef);
+        if (!existing.exists() || cleanScore > existing.data().score) {
+          tx.set(entryRef, {
+            username: displayName || currentUser.username,
+            score: cleanScore,
+            level: cleanLevel,
+            updatedAt: dbSdk.serverTimestamp()
+          });
+        }
+      });
+
+      return true;
+    },
+
+    async getTop(gameKey, max = 50) {
+      const q = dbSdk.query(
+        dbSdk.collection(db, "leaderboards", gameKey, "entries"),
+        dbSdk.orderBy("score", "desc"),
+        dbSdk.limit(max)
+      );
+      const snap = await dbSdk.getDocs(q);
+      return snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// UI state
+// ---------------------------------------------------------------------------
+let backend = null;
+let signedIn = false;
+let currentUser = null;
+let mode = "login"; // "login" or "signup"
+let busy = true;
+
+function setMessage(text, tone = "error") {
+  messageEl.textContent = text || "";
+  messageEl.className = "auth-message" + (text ? ` is-${tone}` : "");
+}
+
+function updateLabels() {
+  const isSignup = mode === "signup";
+  heading.textContent = isSignup ? "Create Account" : "Log In";
+  subtitle.textContent = isSignup
+    ? "Pick a username and password. No email needed."
+    : "Log in before playing. No email needed - just username and password.";
+  usernameInput.autocomplete = "username";
+  passwordInput.autocomplete = isSignup ? "new-password" : "current-password";
+  passwordInput.placeholder = isSignup ? "At least 6 characters" : "Your password";
+  submitBtn.textContent = busy ? submitBtn.textContent : (isSignup ? "Create Account" : "Log In");
+  switchBtn.textContent = isSignup
+    ? "Already have an account? Log In"
+    : "No account? Create a new one";
+  switchBtn.disabled = busy;
+}
+
+function setBusy(nextBusy, busyText) {
+  busy = nextBusy;
+  usernameInput.disabled = busy;
+  passwordInput.disabled = busy;
+  submitBtn.disabled = busy;
+  switchBtn.disabled = busy;
+  logoutBtn.disabled = busy;
+  submitBtn.textContent = busy
+    ? (busyText || "Please wait...")
+    : (mode === "signup" ? "Create Account" : "Log In");
+}
+
+function setMode(nextMode) {
+  mode = nextMode;
+  passwordInput.value = "";
+  setMessage("");
+  switchBtn.classList.remove("attention");
+  updateLabels();
+  setBusy(busy);
+  if (!busy) {
+    if (mode === "signup") {
+      passwordInput.focus();
+    } else {
+      usernameInput.focus();
+    }
+  }
+}
+
+function showOverlay() {
+  signedIn = false;
+  currentUser = null;
+  overlay.style.display = "flex";
+  overlay.setAttribute("aria-hidden", "false");
+  document.body.classList.add("auth-locked");
+  logoutBtn.hidden = true;
+  if (canvas) canvas.blur();
+  setTimeout(() => usernameInput.focus(), 30);
+}
+
+function showSignedIn(user) {
+  signedIn = true;
+  currentUser = user;
+  setMessage("");
+  overlay.style.display = "none";
+  overlay.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("auth-locked");
+  logoutBtn.hidden = false;
+  logoutBtn.textContent = `Log Out (${user.username})`;
+  if (canvas) canvas.focus();
+
+  window.dispatchEvent(new CustomEvent("arcade-auth-changed", {
+    detail: { user: { username: user.username, uid: user.uid || null }, backend: backend ? backend.kind : "none" }
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Error messages
+// ---------------------------------------------------------------------------
+function loginErrorInfo(err) {
+  const code = err && err.code;
+  if (["auth/invalid-credential", "auth/invalid-login-credentials",
+       "auth/wrong-password", "auth/user-not-found"].includes(code)) {
+    return {
+      text: "No account found with that username and password. Please create a new account.",
+      tone: "warn",
+      noAccount: true
+    };
+  }
+  if (code === "auth/too-many-requests") {
+    return { text: "Too many attempts. Please wait a moment and try again.", tone: "error" };
+  }
+  if (code === "auth/network-request-failed") {
+    return { text: "Network error. Check your connection and try again.", tone: "error" };
+  }
+  if (code === "auth/operation-not-allowed") {
+    return { text: "Email/Password sign-in is not enabled in the Firebase project.", tone: "error" };
+  }
+  if (code === "auth/api-key-not-valid.-please-pass-a-valid-api-key." || code === "auth/invalid-api-key") {
+    return { text: "Firebase API key is invalid. Check firebase-config.js.", tone: "error" };
+  }
+  return {
+    text: "Could not log in right now. " + ((err && err.message) || "Please try again."),
+    tone: "error"
+  };
+}
+
+function registerErrorInfo(err) {
+  const code = err && err.code;
+  if (code === "auth/email-already-in-use") {
+    return { text: "That username already exists. Please log in instead.", tone: "error" };
+  }
+  if (code === "auth/weak-password") {
+    return { text: "Password must be at least 6 characters.", tone: "error" };
+  }
+  if (code === "auth/network-request-failed") {
+    return { text: "Network error. Check your connection and try again.", tone: "error" };
+  }
+  if (code === "auth/operation-not-allowed") {
+    return { text: "Email/Password sign-in is not enabled in the Firebase project.", tone: "error" };
+  }
+  return {
+    text: "Could not create the account. " + ((err && err.message) || "Please try again."),
+    tone: "error"
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Form handling
+// ---------------------------------------------------------------------------
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy || !backend) return;
+
+  const username = normalizeUsername(usernameInput.value);
+  const password = passwordInput.value;
+
+  setMessage("");
+  switchBtn.classList.remove("attention");
+
+  if (!validUsername(username)) {
+    setMessage("Username must be 3-20 lowercase letters, numbers, or _.", "error");
+    usernameInput.focus();
+    return;
+  }
+  if (mode === "signup" && password.length < 6) {
+    setMessage("Password must be at least 6 characters.", "error");
+    passwordInput.focus();
+    return;
+  }
+  if (!password) {
+    setMessage("Enter your password.", "error");
+    passwordInput.focus();
+    return;
+  }
+
+  setBusy(true, mode === "signup" ? "Creating account..." : "Logging in...");
+
+  try {
+    const user = mode === "signup"
+      ? await backend.register(username, password)
+      : await backend.login(username, password);
+
+    passwordInput.value = "";
+    showSignedIn(user);
+  } catch (err) {
+    console.warn("[Arcade auth]", err);
+    if (mode === "login") {
+      const info = loginErrorInfo(err);
+      setMessage(info.text, info.tone);
+      if (info.noAccount) {
+        switchBtn.classList.add("attention");
+      }
+    } else {
+      const info = registerErrorInfo(err);
+      setMessage(info.text, info.tone);
+    }
+    if (mode === "login") passwordInput.select();
+  } finally {
+    setBusy(false);
+  }
+});
+
+switchBtn.addEventListener("click", () => {
+  if (busy) return;
+  setMode(mode === "login" ? "signup" : "login");
+});
+
+logoutBtn.addEventListener("click", async () => {
+  if (!backend) return;
+  logoutBtn.disabled = true;
+  try {
+    await backend.logout();
+  } catch (err) {
+    console.warn("[Arcade auth] Logout failed.", err);
+  }
+  window.location.reload();
+});
+
+// ---------------------------------------------------------------------------
+// Input firewall: the game cannot receive input until login succeeds.
+// Events on the login overlay stop at the overlay; events anywhere else are
+// swallowed while signed out.
+// ---------------------------------------------------------------------------
+const BLOCKED_EVENTS = [
+  "keydown", "keypress", "keyup",
+  "mousedown", "mouseup", "mousemove", "click", "dblclick",
+  "touchstart", "touchend", "touchmove", "wheel", "contextmenu"
+];
+
+function eventInsideOverlay(event) {
+  return event.target instanceof Node && overlay.contains(event.target);
+}
+
+BLOCKED_EVENTS.forEach((type) => {
+  window.addEventListener(type, (event) => {
+    if (!signedIn && !eventInsideOverlay(event)) {
+      event.stopImmediatePropagation();
+      if (type !== "mousemove") event.preventDefault();
+    }
+  }, true);
+});
+
+// Keep auth typing/clicking from reaching the game's window/document listeners
+// while still letting the form inputs receive normal browser input.
+BLOCKED_EVENTS.concat(["submit"]).forEach((type) => {
+  overlay.addEventListener(type, (event) => {
+    event.stopPropagation();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Public API for the C++ game (via EM_ASM) and leaderboard UI.
+// ---------------------------------------------------------------------------
+window.arcadeAuth = {
+  get currentUser() {
+    return signedIn ? currentUser : null;
+  },
+  get backendKind() {
+    return backend ? backend.kind : "none";
+  },
+  logout() {
+    logoutBtn.click();
+  }
+};
+
+window.arcadeLeaderboard = {
+  async submitScore(gameKey, score, level = 0, displayName = null) {
+    if (!backend || !signedIn) return false;
+    return backend.submitScore(gameKey, score, level, displayName);
+  },
+  async getTop(gameKey, max = 50) {
+    if (!backend) return [];
+    return backend.getTop(gameKey, max);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Startup
+// ---------------------------------------------------------------------------
+async function startAuth() {
+  setBusy(true, "Connecting...");
+  updateLabels();
+
+  try {
+    if (configIsComplete(firebaseConfig)) {
+      backend = await createFirebaseBackend(firebaseConfig);
+    } else {
+      backend = createLocalTestBackend();
+    }
+  } catch (err) {
+    console.error("[Arcade auth] Backend failed to start.", err);
+    backend = null;
+    setBusy(false);
+    setMessage("Firebase could not start. Check firebase-config.js and your connection.", "error");
+    return;
+  }
+
+  backendBadge.hidden = false;
+  backendBadge.textContent = backend.label;
+  backendBadge.classList.toggle("is-test", backend.kind === "local-test");
+  if (backend.kind === "local-test") {
+    console.warn("[Arcade auth] " + backend.label + ". Fill firebase-config.js to use Firebase.");
+  }
+
+  try {
+    const existing = await backend.restore();
+    setBusy(false);
+    if (existing) {
+      showSignedIn(existing);
+    } else {
+      showOverlay();
+    }
+  } catch (err) {
+    console.error("[Arcade auth] Restore failed.", err);
+    setBusy(false);
+    showOverlay();
+    setMessage("Could not restore the session. Please log in again.", "error");
+  }
+}
+
+document.body.classList.add("auth-locked");
+updateLabels();
+startAuth();
