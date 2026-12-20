@@ -75,7 +75,7 @@ username|password
 ```
 
 - On startup, and again before every login/register attempt, the game reloads `users.txt` from disk.
-- Default account: **username `kamolia`, password `676769`**. It is added automatically to `users.txt` whenever it is missing.
+- A hidden built-in admin account is added automatically to `users.txt` whenever it is missing. It is not shown anywhere in the login UI.
 - Existing matching username + password logs in and opens the main menu.
 - No match shows **"No account found with that username and password. Please create a new account."**
 - Click **Create Account** (or press Tab to move between fields, Enter to submit) to append a new account to `users.txt` and log in immediately.

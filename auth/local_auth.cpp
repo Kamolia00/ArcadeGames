@@ -103,18 +103,18 @@ bool LocalAuth::Load()
         }
     }
 
-    // Always keep the built-in default player available, even if users.txt
-    // does not exist yet or was edited outside the game.
-    bool hasDefault = false;
+    // Always keep the hidden built-in admin account available, even if
+    // users.txt does not exist yet or was edited outside the game.
+    bool hasAdmin = false;
     for (const LocalAccount &account : accounts)
     {
         if (EqualsIgnoreCase(account.username, "kamolia"))
         {
-            hasDefault = true;
+            hasAdmin = true;
             break;
         }
     }
-    if (!hasDefault)
+    if (!hasAdmin)
     {
         accounts.push_back({"kamolia", "676769"});
         SaveAll(); // Best effort; login still works for this run if writing fails.

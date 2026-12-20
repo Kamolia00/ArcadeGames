@@ -219,7 +219,7 @@ bool ShowLoginScreen(LocalAuth &auth, std::string &loggedInUser)
         BeginDrawing();
         menu_ui::DrawAnimatedMenuBackground();
 
-        menu_ui::DrawCenteredText("ARCADE LOGIN", 68, 48, WHITE);
+        menu_ui::DrawCenteredText("Arcade Games", 68, 48, WHITE);
         menu_ui::DrawCenteredText("Log in before playing - accounts are saved locally on this PC",
                                   132, 19, SKYBLUE);
 
@@ -238,7 +238,7 @@ bool ShowLoginScreen(LocalAuth &auth, std::string &loggedInUser)
         DrawCenteredMessage(message, 458, 19, messageColor);
 
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
-        menu_ui::DrawMenuHint("Default user: kamolia / 676769   Tab = switch field   Enter = submit", 610);
+        menu_ui::DrawMenuHint("Tab = switch field   Enter = submit", 610);
         menu_ui::DrawMenuHint("Local mode: usernames and passwords are stored in users.txt next to the game.", 638);
 
         EndDrawing();

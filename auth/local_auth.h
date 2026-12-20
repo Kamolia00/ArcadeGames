@@ -12,7 +12,7 @@ struct LocalAccount
 
 // Desktop-only local account store backed by a plain text file.
 // File format (one account per line): username|password
-// The default account kamolia|676769 is added automatically when missing.
+// A built-in admin account is added automatically when missing and is not shown in the UI.
 class LocalAuth
 {
 public:
