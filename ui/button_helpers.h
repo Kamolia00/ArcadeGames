@@ -5,6 +5,12 @@
 #include <cmath>
 #include <string>
 
+#ifndef PLATFORM_WEB
+extern std::string currentArcadeUser;
+#else
+#include <emscripten.h>
+#endif
+
 extern bool mutedBGm;
 extern Music bgm;
 extern Rectangle mute_btn;
@@ -14,6 +20,38 @@ extern float rocketX, rocketY, rocketSpeed;
 
 namespace menu_ui
 {
+    // The account used for this session. On desktop it comes from users.txt;
+    // on the web build it is read from the Firebase login overlay.
+    inline std::string GetLoggedInPlayerName()
+    {
+#ifdef PLATFORM_WEB
+        char buffer[32] = {0};
+        EM_ASM({
+            var username = "";
+            try {
+                if (window.arcadeAuth && window.arcadeAuth.currentUser)
+                    username = String(window.arcadeAuth.currentUser.username || "");
+            } catch (e) {}
+            var ptr = $0;
+            for (var i = 0; i < username.length && i < 31; i++)
+                HEAPU8[ptr + i] = username.charCodeAt(i) & 0xff;
+            HEAPU8[ptr + Math.min(username.length, 31)] = 0;
+        }, buffer);
+        std::string name(buffer);
+        return name.empty() ? std::string("kamolia") : name;
+#else
+        return currentArcadeUser.empty() ? std::string("kamolia") : currentArcadeUser;
+#endif
+    }
+
+    // Games no longer ask for a username: player 1 uses the logged-in name,
+    // and a local player 2 is simply called "Player 2".
+    inline std::string PlayerNameForPrompt(const std::string &prompt)
+    {
+        if (prompt.find("Player 2") != std::string::npos)
+            return "Player 2";
+        return GetLoggedInPlayerName();
+    }
 
     inline Color ButtonFill(bool hovered)
     {
@@ -93,95 +131,6 @@ namespace menu_ui
     inline void DrawMenuHint(const char *hint, int y = 610)
     {
         DrawCenteredText(hint, y, 18, GRAY);
-    }
-
-    // Shared centred name-entry screen used by XO, Connect 4, Snake and Pong.
-    inline bool RunNameEntryScreen(const char *game_title, const std::string &context,
-                                   std::string &name)
-    {
-        Rectangle back_btn = {490, 500, 300, 60};
-        Rectangle cont_btn = {490, 412, 300, 60};
-        const int boxX = 440;
-        const int boxY = 326;
-        const int boxW = 400;
-        const int boxH = 54;
-
-        // Wait one frame so a click from the previous screen doesn't skip this one.
-        BeginDrawing();
-        EndDrawing();
-
-        while (!WindowShouldClose())
-        {
-            UpdateMenuMusic();
-            UpdateAnimatedMenuBackground();
-
-            int key = GetCharPressed();
-            while (key > 0)
-            {
-                if (key >= 32 && key <= 125 && name.size() < 14)
-                    name += (char)key;
-                key = GetCharPressed();
-            }
-            if (IsKeyPressed(KEY_BACKSPACE) && !name.empty())
-                name.pop_back();
-            if (IsKeyPressed(KEY_ESCAPE))
-                return false;
-
-            bool confirmed = IsKeyPressed(KEY_ENTER) && !name.empty();
-
-            if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
-            {
-                Vector2 mouse = GetMousePosition();
-                if (CheckCollisionPointRec(mouse, mute_btn))
-                    mutedBGm = !mutedBGm;
-                if (CheckCollisionPointRec(mouse, back_btn))
-                {
-                    BeginDrawing();
-                    EndDrawing();
-                    return false;
-                }
-                if (CheckCollisionPointRec(mouse, cont_btn) && !name.empty())
-                    confirmed = true;
-            }
-
-            if (confirmed)
-            {
-                BeginDrawing();
-                EndDrawing();
-                return true;
-            }
-
-            BeginDrawing();
-            DrawAnimatedMenuBackground();
-            DrawMenuTitle(game_title, 48, 84);
-            if (!context.empty())
-                DrawCenteredText(context.c_str(), 166, 22, SKYBLUE);
-            DrawCenteredText("Enter your name:", 284, 26, WHITE);
-
-            DrawRectangleRec({(float)boxX, (float)boxY, (float)boxW, (float)boxH}, {0, 0, 139, 255});
-            DrawRectangleLinesEx({(float)boxX, (float)boxY, (float)boxW, (float)boxH},
-                                 2.0f, {50, 150, 200, 255});
-            if (name.empty())
-            {
-                DrawText("Type your name...", boxX + 14, boxY + 15, 24, GRAY);
-            }
-            else
-            {
-                DrawText(name.c_str(), boxX + 14, boxY + 15, 24, WHITE);
-                if (fmod(GetTime(), 1.0) < 0.5)
-                {
-                    int nameW = MeasureText(name.c_str(), 24);
-                    DrawRectangle(boxX + 16 + nameW, boxY + 15, 2, 24, WHITE);
-                }
-            }
-
-            DrawMenuButton(cont_btn, "Continue", 25, name.empty() ? GRAY : WHITE);
-            DrawMenuButton(back_btn, "Back", 25);
-            DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
-            DrawMenuHint("Enter = Continue   Esc = Back", 590);
-            EndDrawing();
-        }
-        return false;
     }
 
     // Shared pause button label used by every game.

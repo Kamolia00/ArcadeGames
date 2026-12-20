@@ -86,13 +86,8 @@ int showAiMenu_pong()
 
 bool getPlayerName_pong(Player &p, const std::string prompt)
 {
-    std::string name = "";
-    if (menu_ui::RunNameEntryScreen("Pong", prompt, name))
-    {
-        p.setName(name);
-        return true;
-    }
-    return false;
+    p.setName(menu_ui::PlayerNameForPrompt(prompt));
+    return true;
 }
 
 int showPostGame_menu_pong(Player p1, Player p2, int g1, int g2)

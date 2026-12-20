@@ -42,13 +42,8 @@ int showmenu_snake()
 
 bool getPlayerName_snake(Snake &snake, const std::string &prompt)
 {
-    std::string name;
-    if (menu_ui::RunNameEntryScreen("Snake", prompt, name))
-    {
-        snake.setName(name);
-        return true;
-    }
-    return false;
+    snake.setName(menu_ui::PlayerNameForPrompt(prompt));
+    return true;
 }
 
 bool getPlayerColor_snake(Snake &snake, std::string prompt)

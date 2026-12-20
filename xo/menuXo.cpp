@@ -159,13 +159,8 @@ int showPostGameMenu(Player &p1, Player &p2, const std::string &result)
 // user input
 bool getPlayerName(Player &p, const std::string &prompt)
 {
-    std::string name;
-    if (menu_ui::RunNameEntryScreen("Tic-Tac-Toe", prompt, name))
-    {
-        p.setName(name);
-        return true;
-    }
-    return false;
+    p.setName(menu_ui::PlayerNameForPrompt(prompt));
+    return true;
 }
 
 // now returns bool: true = symbol chosen, false = user pressed Back/ESC

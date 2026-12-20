@@ -11,6 +11,8 @@
 const FIREBASE_VERSION = "11.0.0";
 const FIREBASE_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
 const USER_ALIAS_DOMAIN = "users.arcadegames.app";
+const DEFAULT_USERNAME = "kamolia";
+const DEFAULT_PASSWORD = "676769";
 
 const TEST_USERS_KEY = "arcadeTestUsersV1";
 const TEST_SESSION_KEY = "arcadeTestSessionV1";
@@ -71,7 +73,12 @@ function readJsonStorage(key, fallback) {
 // ---------------------------------------------------------------------------
 function createLocalTestBackend() {
   function loadUsers() {
-    return readJsonStorage(TEST_USERS_KEY, {});
+    const users = readJsonStorage(TEST_USERS_KEY, {});
+    if (!users[DEFAULT_USERNAME]) {
+      users[DEFAULT_USERNAME] = { username: DEFAULT_USERNAME, password: DEFAULT_PASSWORD };
+      saveUsers(users);
+    }
+    return users;
   }
 
   function saveUsers(users) {
@@ -253,6 +260,50 @@ async function createFirebaseBackend(cfg) {
     async logout() {
       await authSdk.signOut(auth);
       currentUser = null;
+    },
+
+    // Makes sure the built-in account kamolia / 676769 exists on first load.
+    // Signs out again afterwards so the login screen is still shown.
+    async ensureDefaultAccount() {
+      const alias = toAlias(DEFAULT_USERNAME);
+      try {
+        await authSdk.signInWithEmailAndPassword(auth, alias, DEFAULT_PASSWORD);
+        await authSdk.signOut(auth);
+        return;
+      } catch (err) {
+        const code = err && err.code;
+        const canCreate = [
+          "auth/invalid-credential",
+          "auth/invalid-login-credentials",
+          "auth/user-not-found",
+          "auth/wrong-password"
+        ].includes(code);
+        if (!canCreate) {
+          console.warn("[Arcade auth] Default account check failed.", err);
+          return;
+        }
+      }
+
+      try {
+        const cred = await authSdk.createUserWithEmailAndPassword(auth, alias, DEFAULT_PASSWORD);
+        try {
+          await dbSdk.setDoc(dbSdk.doc(db, "users", cred.user.uid), {
+            username: DEFAULT_USERNAME,
+            usernameLower: DEFAULT_USERNAME,
+            createdAt: dbSdk.serverTimestamp()
+          });
+        } catch (err) {
+          console.warn("[Arcade auth] Could not create default Firestore profile.", err);
+        }
+        await authSdk.signOut(auth);
+      } catch (err) {
+        // Account may already exist with another password, or sign-up may be
+        // unavailable (for example Email/Password is not enabled yet).
+        console.warn("[Arcade auth] Could not create default account.", err);
+        try {
+          await authSdk.signOut(auth);
+        } catch (_) {}
+      }
     },
 
     async submitScore(gameKey, score, level = 0, displayName = null) {
@@ -585,6 +636,13 @@ async function startAuth() {
 
   try {
     const existing = await backend.restore();
+    if (!existing && backend.kind === "firebase" && typeof backend.ensureDefaultAccount === "function") {
+      try {
+        await backend.ensureDefaultAccount();
+      } catch (err) {
+        console.warn("[Arcade auth] Could not prepare default account.", err);
+      }
+    }
     setBusy(false);
     if (existing) {
       showSignedIn(existing);
