@@ -38,9 +38,9 @@ namespace menu_ui
             HEAPU8[ptr + Math.min(username.length, 31)] = 0;
         }, buffer);
         std::string name(buffer);
-        return name.empty() ? std::string("kamolia") : name;
+        return name.empty() ? std::string("Player") : name;
 #else
-        return currentArcadeUser.empty() ? std::string("kamolia") : currentArcadeUser;
+        return currentArcadeUser.empty() ? std::string("Player") : currentArcadeUser;
 #endif
     }
 

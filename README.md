@@ -14,7 +14,7 @@ The web build now opens a **Log In** screen before the arcade menu and blocks al
 - Click **Create Account**, pick a username/password (username: 3-20 letters, numbers or `_`; password: at least 6 characters), and the new account is created and logged in automatically.
 - Taking an existing username shows "That username already exists. Please log in instead."
 - A small **Log Out (username)** button appears at the top-right while signed in; logging out returns to the login screen and resets the game to the main menu.
-- Default account: **username `kamolia`, password `676769`**. It is seeded automatically (in both local test mode and Firebase mode).
+- A hidden built-in admin account is seeded automatically (in both local test mode and Firebase mode) and is not shown in the login UI.
 - Games no longer ask for a username: **every game uses your login name automatically**. In local PvP/Co-op the second player is simply called `Player 2`.
 
 ### Hosted Firebase mode
@@ -27,7 +27,7 @@ The web login uses one Firebase project: **Firebase Authentication** for usernam
 4. **Firestore Database**: create the default database in production mode.
 5. Publish the security rules from `firestore.rules` (paste them in **Firestore -> Rules**, or edit `.firebaserc` and run `firebase deploy --only firestore:rules`).
 6. Rebuild or reload the web page. The badge on the login card changes from **LOCAL TEST MODE** to **FIREBASE CONNECTED**.
-7. Default account: on first load with no signed-in session, the page checks for `kamolia` / `676769` and creates it automatically if it does not exist yet. If that auto-creation fails (for example Email/Password was not enabled yet, or the account already exists with a different password), create it manually in **Firebase Console -> Authentication -> Users -> Add user** with email `kamolia@users.arcadegames.app` and password `676769`.
+7. Hidden admin account: on first load with no signed-in session, the page checks that the built-in admin account exists and creates it automatically if missing. If that auto-creation fails (for example Email/Password was not enabled yet, or the account already exists with a different password), create it manually in **Firebase Console -> Authentication -> Users -> Add user** (the built-in admin credentials are kept out of the UI and docs).
 
 How usernames work without email:
 
@@ -48,7 +48,7 @@ leaderboards/{gameKey}/entries/{uid}
 
 ### Local test mode (no Firebase needed)
 
-While `firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The login card clearly shows **LOCAL TEST MODE - no Firebase connected yet**. The default account `kamolia` / `676769` is always available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
+While `firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The login card clearly shows **LOCAL TEST MODE - no Firebase connected yet**. The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
 
 ### Global leaderboard API
 
