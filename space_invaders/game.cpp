@@ -30,6 +30,7 @@ namespace si
         const int BOSS_MINION_CAP = 5;
         const float POWERUP_FALL_SPEED = 150.0f;
         const int POWERUP_SIZE = 38;
+        const float REVIVE_DROP_INTERVAL = 5.0f;
 
         const Rectangle BACK_BTN = {20, 20, 110, 40};
         const Rectangle PAUSE_BTN = {140, 20, 130, 40};
@@ -170,6 +171,8 @@ namespace si
             return "EXTRA LIFE";
         case PowerUpType::Shield:
             return "SHIELD";
+        case PowerUpType::Revive:
+            return "REVIVE";
         default:
             return "";
         }
@@ -189,6 +192,8 @@ namespace si
             return "1UP";
         case PowerUpType::Shield:
             return "SH";
+        case PowerUpType::Revive:
+            return "REV";
         default:
             return "";
         }
@@ -208,6 +213,8 @@ namespace si
             return "At 1 life: +1 ship";
         case PowerUpType::Shield:
             return "Temporary force field";
+        case PowerUpType::Revive:
+            return "Revive a fallen teammate";
         default:
             return "";
         }
@@ -227,6 +234,8 @@ namespace si
             return GREEN;
         case PowerUpType::Shield:
             return SKYBLUE;
+        case PowerUpType::Revive:
+            return GREEN;
         default:
             return yellow;
         }
@@ -237,17 +246,38 @@ namespace si
         return LEVELS[ClampInt(level - 1, 0, HIDDEN_LEVEL - 1)];
     }
 
-    Game::Game(const std::string &playerName, Color shipColor)
-        : playerName(playerName), shipColor(shipColor), texturesLoaded(false), currentLevel(1), cfg(&LEVELS[0]),
-          lives(3), score(0), highScore(0), playerX(0), playerY(SHIP_Y), fireCooldown(0), invulnTimer(0),
-          shieldTimer(0.0f), shieldDropTriggered(false),
+    Game::Game(const std::string &playerName, Color shipColor, bool coop,
+               const std::string &player2Name, Color player2Color)
+        : playerCount(coop ? 2 : 1), coop(coop), texturesLoaded(false), currentLevel(1), cfg(&LEVELS[0]),
+          score(0), highScore(0), shieldDropTriggered(false),
           alienDirection(1), initialAlienCount(0), alienFireTimer(1.0f), elapsedTime(0), mysterySpeed(0),
           mysteryTimer(0), mysteryAlive(false), bossActive(false), bossHp(0), bossMaxHp(BOSS_MAX_HP), bossDir(1),
           bossFireTimer(1.5f), bossSpawnTimer(0.0f), bossHitFlash(0), bossBob(0), bossPhase(0), introTimer(0), endPhase(0),
-          endTimer(0), hitFlashScreen(0), paused(false)
+          endTimer(0), hitFlashScreen(0), paused(false), reviveSpawnTimer(REVIVE_DROP_INTERVAL)
     {
-        for (int i = 0; i < 3; i++)
-            powerTimers[i] = 0.0f;
+        for (int i = 0; i < MAX_PLAYERS; i++)
+        {
+            Ship &s = ships[i];
+            if (i == 0)
+            {
+                s.name = playerName;
+                s.color = shipColor;
+            }
+            else
+            {
+                s.name = player2Name.empty() ? "PLAYER 2" : player2Name;
+                s.color = player2Color;
+            }
+            s.x = 0.0f;
+            s.y = SHIP_Y;
+            s.fireCooldown = 0.0f;
+            s.invulnTimer = 0.0f;
+            s.shieldTimer = 0.0f;
+            for (int j = 0; j < 3; j++)
+                s.powerTimers[j] = 0.0f;
+            s.lives = 3;
+            s.active = i < playerCount;
+        }
         for (int i = 0; i < 4; i++)
             soundsLoaded[i] = false;
         for (int i = 0; i < 3; i++)
@@ -392,10 +422,67 @@ namespace si
         return cfg->alienSpeed * (1.0f + 1.2f * cleared);
     }
 
-    // Case-insensitive check for the special "kamolia" player.
-    bool Game::IsKamolia() const
+    int Game::LivesLeft() const
     {
-        std::string lower = playerName;
+        int best = 0;
+        for (int i = 0; i < playerCount; i++)
+            best = std::max(best, ships[i].lives);
+        return best;
+    }
+
+    int Game::ActiveShipCount() const
+    {
+        int count = 0;
+        for (int i = 0; i < playerCount; i++)
+            if (ships[i].active && ships[i].lives > 0)
+                count++;
+        return count;
+    }
+
+    int Game::PickTargetShip() const
+    {
+        int active[MAX_PLAYERS];
+        int count = 0;
+        for (int i = 0; i < playerCount; i++)
+            if (ships[i].active && ships[i].lives > 0)
+                active[count++] = i;
+        if (count == 0)
+            return -1;
+        return active[GetRandomValue(0, count - 1)];
+    }
+
+    int Game::FindFallenTeammate(int catcherIndex) const
+    {
+        if (!coop)
+            return -1;
+        for (int i = 0; i < playerCount; i++)
+            if (i != catcherIndex && !ships[i].active && ships[i].lives <= 0)
+                return i;
+        return -1;
+    }
+
+    bool Game::AnyShipOnLastLife() const
+    {
+        for (int i = 0; i < playerCount; i++)
+            if (ships[i].active && ships[i].lives > 0 && ships[i].lives <= 1)
+                return true;
+        return false;
+    }
+
+    bool Game::AnyShipWithoutShield() const
+    {
+        for (int i = 0; i < playerCount; i++)
+            if (ships[i].active && ships[i].lives > 0 && ships[i].shieldTimer <= 0.0f)
+                return true;
+        return false;
+    }
+
+    // Case-insensitive check for the special "kamolia" player.
+    bool Game::IsKamolia(int index) const
+    {
+        if (index < 0 || index >= playerCount)
+            return false;
+        std::string lower = ships[index].name;
         std::transform(lower.begin(), lower.end(), lower.begin(),
                        [](unsigned char c)
                        { return (char)std::tolower(c); });
@@ -405,7 +492,10 @@ namespace si
     // Same easter egg as Snake: a player named "kamolia" scores x50.
     int Game::ScoreMultiplier() const
     {
-        return IsKamolia() ? 50 : 1;
+        for (int i = 0; i < playerCount; i++)
+            if (IsKamolia(i))
+                return 50;
+        return 1;
     }
 
     bool Game::BunkerShieldsDown() const
@@ -416,22 +506,43 @@ namespace si
         return true;
     }
 
-    void Game::ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives)
+    void Game::ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives, bool freshStart)
     {
         currentLevel = level;
         cfg = &GetLevelConfig(level);
-        lives = std::max(1, startingLives);
         score = scoreRef;
         highScore = std::max(startingHigh, score);
-
-        playerX = (FIELD_W - SHIP_W) / 2.0f;
-        playerY = SHIP_Y;
-        fireCooldown = 0.0f;
-        invulnTimer = 0.0f;
-        shieldTimer = 0.0f;
         shieldDropTriggered = false;
-        for (int i = 0; i < 3; i++)
-            powerTimers[i] = 0.0f;
+
+        // Co-op: a fallen pilot stays out across rounds. Only catching a REV
+        // capsule (or starting a fresh run after game over) brings them back.
+        bool anyAlive = false;
+        for (int i = 0; i < playerCount; i++)
+            if (!coop || freshStart || (ships[i].active && ships[i].lives > 0))
+                anyAlive = true;
+
+        bool hasFallen = false;
+        for (int i = 0; i < MAX_PLAYERS; i++)
+        {
+            Ship &s = ships[i];
+            bool keepFallen = (i < playerCount) && coop && !freshStart && anyAlive &&
+                              !(s.active && s.lives > 0);
+            s.active = (i < playerCount) && !keepFallen;
+            s.lives = keepFallen ? 0 : std::max(1, startingLives);
+            if (keepFallen)
+                hasFallen = true;
+            if (playerCount == 1)
+                s.x = (FIELD_W - SHIP_W) / 2.0f;
+            else
+                s.x = (i == 0) ? (FIELD_W / 2.0f - SHIP_W - 14.0f) : (FIELD_W / 2.0f + 14.0f);
+            s.y = SHIP_Y;
+            s.fireCooldown = 0.0f;
+            s.invulnTimer = 0.0f;
+            s.shieldTimer = 0.0f;
+            for (int j = 0; j < 3; j++)
+                s.powerTimers[j] = 0.0f;
+        }
+        reviveSpawnTimer = hasFallen ? 2.0f : REVIVE_DROP_INTERVAL;
 
         aliens.clear();
         playerLasers.clear();
@@ -538,9 +649,10 @@ namespace si
         }
     }
 
-    LevelOutcome Game::runLevel(int level, int &scoreRef, int startingHighScore, int startingLives)
+    LevelOutcome Game::runLevel(int level, int &scoreRef, int startingHighScore, int startingLives,
+                                bool freshStart)
     {
-        ResetLevel(level, scoreRef, startingHighScore, startingLives);
+        ResetLevel(level, scoreRef, startingHighScore, startingLives, freshStart);
         LevelOutcome outcome = LevelOutcome::ExitToMenu;
 
         while (!WindowShouldClose())
@@ -614,20 +726,26 @@ namespace si
             return;
         }
 
-        for (int i = 0; i < (int)PowerUpType::TimedCount; i++)
+        for (int p = 0; p < playerCount; p++)
         {
-            if (powerTimers[i] > 0.0f)
+            Ship &s = ships[p];
+            if (!s.active)
+                continue;
+            for (int i = 0; i < (int)PowerUpType::TimedCount; i++)
             {
-                powerTimers[i] -= dt;
-                if (powerTimers[i] < 0.0f)
-                    powerTimers[i] = 0.0f;
+                if (s.powerTimers[i] > 0.0f)
+                {
+                    s.powerTimers[i] -= dt;
+                    if (s.powerTimers[i] < 0.0f)
+                        s.powerTimers[i] = 0.0f;
+                }
             }
-        }
-        if (shieldTimer > 0.0f)
-        {
-            shieldTimer -= dt;
-            if (shieldTimer < 0.0f)
-                shieldTimer = 0.0f;
+            if (s.shieldTimer > 0.0f)
+            {
+                s.shieldTimer -= dt;
+                if (s.shieldTimer < 0.0f)
+                    s.shieldTimer = 0.0f;
+            }
         }
 
         // Levels 4 and 5: once the bunker shields are down, send a guaranteed
@@ -637,6 +755,42 @@ namespace si
             shieldDropTriggered = true;
             SpawnPowerUp({FIELD_W / 2.0f, 104.0f}, (int)PowerUpType::Shield);
             AddFloatingText({FIELD_W / 2.0f, 178.0f}, "SHIELD INCOMING!", SKYBLUE);
+        }
+
+        // Co-op: keep dropping REV capsules while a teammate is out so the
+        // survivor gets repeated chances to bring them back.
+        if (coop)
+        {
+            bool fallen = false;
+            for (int i = 0; i < playerCount; i++)
+                if (!ships[i].active && ships[i].lives <= 0)
+                    fallen = true;
+
+            if (fallen && ActiveShipCount() > 0)
+            {
+                reviveSpawnTimer -= dt;
+                if (reviveSpawnTimer <= 0.0f)
+                {
+                    bool reviveOnScreen = false;
+                    for (const auto &p : powerups)
+                    {
+                        if (p.active && p.type == PowerUpType::Revive)
+                        {
+                            reviveOnScreen = true;
+                            break;
+                        }
+                    }
+                    if (!reviveOnScreen)
+                    {
+                        SpawnReviveDrop();
+                        reviveSpawnTimer = REVIVE_DROP_INTERVAL;
+                    }
+                }
+            }
+            else
+            {
+                reviveSpawnTimer = REVIVE_DROP_INTERVAL;
+            }
         }
 
         UpdatePlayer(dt);
@@ -683,30 +837,62 @@ namespace si
 
     void Game::UpdatePlayer(float dt)
     {
-        bool left = IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A);
-        bool right = IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D);
-        float speed = PLAYER_SPEED * (powerTimers[(int)PowerUpType::SpeedBoost] > 0.0f ? SPEED_BOOST_MULT : 1.0f);
+        for (int p = 0; p < playerCount; p++)
+        {
+            Ship &s = ships[p];
+            if (!s.active)
+                continue;
 
-        if (left && !right)
-            playerX -= speed * dt;
-        if (right && !left)
-            playerX += speed * dt;
-        playerX = std::max((float)PLAY_LEFT, std::min((float)(PLAY_RIGHT - SHIP_W), playerX));
+            bool left = false, right = false, fire = false;
+            if (playerCount == 1)
+            {
+                left = IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A);
+                right = IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D);
+                fire = IsKeyDown(KEY_W) || IsKeyDown(KEY_SPACE);
+            }
+            else if (p == 0)
+            {
+                // Co-op Player 1: A / D move, W shoots.
+                left = IsKeyDown(KEY_A);
+                right = IsKeyDown(KEY_D);
+                fire = IsKeyDown(KEY_W);
+            }
+            else
+            {
+                // Co-op Player 2: Left / Right move, Up or Enter shoots.
+                left = IsKeyDown(KEY_LEFT);
+                right = IsKeyDown(KEY_RIGHT);
+                fire = IsKeyDown(KEY_UP) || IsKeyDown(KEY_ENTER);
+            }
 
-        if (invulnTimer > 0.0f)
-            invulnTimer -= dt;
-        if (fireCooldown > 0.0f)
-            fireCooldown -= dt;
+            float speed = PLAYER_SPEED * (s.powerTimers[(int)PowerUpType::SpeedBoost] > 0.0f ? SPEED_BOOST_MULT : 1.0f);
+            if (left && !right)
+                s.x -= speed * dt;
+            if (right && !left)
+                s.x += speed * dt;
+            s.x = std::max((float)PLAY_LEFT, std::min((float)(PLAY_RIGHT - SHIP_W), s.x));
 
-        if ((IsKeyDown(KEY_W) || IsKeyDown(KEY_SPACE)) && fireCooldown <= 0.0f)
-            FirePlayerLaser();
+            if (s.invulnTimer > 0.0f)
+                s.invulnTimer -= dt;
+            if (s.fireCooldown > 0.0f)
+                s.fireCooldown -= dt;
+
+            if (fire && s.fireCooldown <= 0.0f)
+                FirePlayerLaser(p);
+        }
     }
 
-    void Game::FirePlayerLaser()
+    void Game::FirePlayerLaser(int index)
     {
-        int damage = powerTimers[(int)PowerUpType::DoubleDamage] > 0.0f ? 2 : 1;
-        float cx = playerX + SHIP_W / 2.0f;
-        float y = playerY - 10.0f;
+        if (index < 0 || index >= playerCount)
+            return;
+        Ship &s = ships[index];
+        if (!s.active)
+            return;
+
+        int damage = s.powerTimers[(int)PowerUpType::DoubleDamage] > 0.0f ? 2 : 1;
+        float cx = s.x + SHIP_W / 2.0f;
+        float y = s.y - 10.0f;
 
         auto spawn = [&](float x)
         {
@@ -714,12 +900,13 @@ namespace si
             laser.pos = {x, y};
             laser.vel = {0.0f, -PLAYER_LASER_SPEED};
             laser.damage = damage;
+            laser.owner = index;
             laser.fromPlayer = true;
             laser.active = true;
             playerLasers.push_back(laser);
         };
 
-        if (powerTimers[(int)PowerUpType::DoubleShot] > 0.0f)
+        if (s.powerTimers[(int)PowerUpType::DoubleShot] > 0.0f)
         {
             spawn(cx - 11.0f);
             spawn(cx + 11.0f);
@@ -729,7 +916,7 @@ namespace si
             spawn(cx);
         }
 
-        fireCooldown = FIRE_COOLDOWN;
+        s.fireCooldown = FIRE_COOLDOWN;
         PlaySfx(0, 0.55f);
     }
 
@@ -784,7 +971,7 @@ namespace si
             a.position.y += dy;
             if (a.position.y + AlienHeight(a.type) >= 604.0f)
             {
-                if (IsKamolia())
+                if (ScoreMultiplier() > 1)
                 {
                     // Kamolia cannot die: stop the alien at the bottom
                     // instead of triggering game over.
@@ -882,9 +1069,16 @@ namespace si
         bossFireTimer -= dt;
         if (bossFireTimer <= 0.0f)
         {
+            int targetShip = PickTargetShip();
+            if (targetShip < 0)
+            {
+                bossFireTimer = 0.2f;
+                return;
+            }
+            const Ship &targetPlayer = ships[targetShip];
             Rectangle current = BossRect();
             Vector2 origin = {current.x + current.width / 2.0f, current.y + current.height - 12.0f};
-            Vector2 target = {playerX + SHIP_W / 2.0f, playerY + 6.0f};
+            Vector2 target = {targetPlayer.x + SHIP_W / 2.0f, targetPlayer.y + 6.0f};
             float baseAngle = atan2f(target.y - origin.y, target.x - origin.x);
             int shots = phase == 0 ? 1 : 3;
             float spread = 0.26f;
@@ -1012,6 +1206,7 @@ namespace si
         laser.pos = pos;
         laser.vel = vel;
         laser.damage = 1;
+        laser.owner = -1;
         laser.fromPlayer = false;
         laser.active = true;
         enemyLasers.push_back(laser);
@@ -1052,9 +1247,9 @@ namespace si
             std::vector<int> pool = {(int)PowerUpType::DoubleDamage,
                                      (int)PowerUpType::DoubleShot,
                                      (int)PowerUpType::SpeedBoost};
-            if (lives <= 1)
+            if (AnyShipOnLastLife())
                 pool.push_back((int)PowerUpType::ExtraLife);
-            if (currentLevel >= 4 && BunkerShieldsDown() && shieldTimer <= 0.0f)
+            if (currentLevel >= 4 && BunkerShieldsDown() && AnyShipWithoutShield())
                 pool.push_back((int)PowerUpType::Shield);
             type = pool[GetRandomValue(0, (int)pool.size() - 1)];
         }
@@ -1069,9 +1264,15 @@ namespace si
         powerups.push_back(p);
     }
 
+    void Game::SpawnReviveDrop()
+    {
+        int x = GetRandomValue(190, FIELD_W - 190);
+        SpawnPowerUp({(float)x, 104.0f}, (int)PowerUpType::Revive);
+        AddFloatingText({(float)x, 178.0f}, "REVIVE DROP - CATCH IT!", GREEN);
+    }
+
     void Game::UpdatePowerUps(float dt)
     {
-        Rectangle shipRect = {playerX, playerY, (float)SHIP_W, (float)SHIP_H};
         for (auto &p : powerups)
         {
             if (!p.active)
@@ -1082,27 +1283,63 @@ namespace si
                 p.active = false;
                 continue;
             }
-            if (CheckCollisionRecs(PowerUpRect(p), shipRect))
+
+            for (int i = 0; i < playerCount; i++)
             {
+                Ship &s = ships[i];
+                if (!s.active)
+                    continue;
+                Rectangle shipRect = {s.x, s.y, (float)SHIP_W, (float)SHIP_H};
+                if (!CheckCollisionRecs(PowerUpRect(p), shipRect))
+                    continue;
+
                 p.active = false;
                 if (p.type == PowerUpType::ExtraLife)
                 {
-                    lives = std::min(5, lives + 1);
+                    s.lives = std::min(5, s.lives + 1);
+                }
+                else if (p.type == PowerUpType::Revive)
+                {
+                    int fallenIndex = FindFallenTeammate(i);
+                    if (fallenIndex >= 0)
+                    {
+                        Ship &fallen = ships[fallenIndex];
+                        fallen.active = true;
+                        fallen.lives = 1;
+                        fallen.invulnTimer = 2.5f;
+                        fallen.shieldTimer = 0.0f;
+                        fallen.fireCooldown = 0.0f;
+                        for (int k = 0; k < 3; k++)
+                            fallen.powerTimers[k] = 0.0f;
+                        fallen.y = SHIP_Y;
+                        fallen.x = (fallenIndex == 0)
+                                       ? (FIELD_W / 2.0f - SHIP_W - 14.0f)
+                                       : (FIELD_W / 2.0f + 14.0f);
+                        AddFloatingText({fallen.x + SHIP_W / 2.0f, fallen.y - 16.0f}, "REVIVED!", GREEN);
+                        SpawnExplosion({fallen.x + SHIP_W / 2.0f, fallen.y + SHIP_H / 2.0f},
+                                       GREEN, 16, 160.0f);
+                    }
+                    else
+                    {
+                        // Safety net: if both pilots are somehow up, grant a life.
+                        s.lives = std::min(5, s.lives + 1);
+                    }
                 }
                 else if (p.type == PowerUpType::Shield)
                 {
-                    shieldTimer = POWERUP_DURATION;
+                    s.shieldTimer = POWERUP_DURATION;
                 }
                 else
                 {
                     int idx = (int)p.type;
-                    powerTimers[idx] = POWERUP_DURATION;
+                    s.powerTimers[idx] = POWERUP_DURATION;
                 }
-                AddFloatingText({playerX + SHIP_W / 2.0f, playerY - 16.0f},
+                AddFloatingText({s.x + SHIP_W / 2.0f, s.y - 16.0f},
                                 TextFormat("%s!", PowerUpName(p.type)), PowerUpColor(p.type));
                 SpawnExplosion({p.pos.x + POWERUP_SIZE / 2.0f, p.pos.y + POWERUP_SIZE / 2.0f},
                                PowerUpColor(p.type), 10, 130.0f);
                 PlaySfx(2, 0.8f);
+                break;
             }
         }
 
@@ -1260,30 +1497,45 @@ namespace si
             SpawnPowerUp(center, -1);
     }
 
-    void Game::HitPlayer()
+    void Game::HitPlayer(int index)
     {
-        if (endPhase != 0)
+        if (endPhase != 0 || index < 0 || index >= playerCount)
+            return;
+        Ship &s = ships[index];
+        if (!s.active)
             return;
         // Easter egg: "kamolia" cannot die.
-        if (IsKamolia())
+        if (IsKamolia(index))
             return;
-        lives--;
-        Vector2 center = {playerX + SHIP_W / 2.0f, playerY + SHIP_H / 2.0f};
-        SpawnExplosion(center, shipColor, 20, 240.0f);
+        s.lives--;
+        Vector2 center = {s.x + SHIP_W / 2.0f, s.y + SHIP_H / 2.0f};
+        SpawnExplosion(center, s.color, 20, 240.0f);
         PlaySfx(1, 0.9f);
         hitFlashScreen = 0.25f;
         for (auto &laser : enemyLasers)
             laser.active = false;
 
-        if (lives <= 0)
+        if (s.lives <= 0)
         {
-            lives = 0;
-            TriggerGameOver();
+            s.lives = 0;
+            s.active = false;
+            if (ActiveShipCount() == 0)
+            {
+                TriggerGameOver();
+            }
+            else if (coop)
+            {
+                // The surviving pilot can catch a REV capsule to bring the
+                // fallen pilot back with one life. More drops follow while
+                // they remain out.
+                SpawnReviveDrop();
+                reviveSpawnTimer = REVIVE_DROP_INTERVAL;
+            }
         }
         else
         {
-            invulnTimer = 2.0f;
-            if (lives == 1)
+            s.invulnTimer = 2.0f;
+            if (s.lives == 1)
             {
                 // Last life: send a guaranteed Extra Life capsule down the
                 // playfield so the player has a chance to earn a ship back.
@@ -1316,7 +1568,6 @@ namespace si
 
     void Game::CheckCollisions()
     {
-        Rectangle shipRect = {playerX, playerY, (float)SHIP_W, (float)SHIP_H};
         auto laserRect = [](const Laser &l) -> Rectangle
         {
             return {l.pos.x - 2.0f, l.pos.y - 7.5f, 4.0f, 15.0f};
@@ -1382,24 +1633,37 @@ namespace si
             // stop enemy fire (handled below) and are crushed by aliens.
         }
 
-        // Enemy lasers vs player and shields.
+        // Enemy lasers vs player ships and shields.
         for (auto &laser : enemyLasers)
         {
             if (!laser.active)
                 continue;
             Rectangle lr = laserRect(laser);
-            if (CheckCollisionRecs(lr, shipRect))
+            bool hitShip = false;
+            for (int i = 0; i < playerCount; i++)
             {
+                Ship &s = ships[i];
+                if (!s.active)
+                    continue;
+                Rectangle shipRect = {s.x, s.y, (float)SHIP_W, (float)SHIP_H};
+                if (!CheckCollisionRecs(lr, shipRect))
+                    continue;
+
                 laser.active = false;
-                if (shieldTimer > 0.0f)
+                hitShip = true;
+                if (s.shieldTimer > 0.0f)
                 {
-                    SpawnExplosion({playerX + SHIP_W / 2.0f, playerY + SHIP_H / 2.0f},
+                    SpawnExplosion({s.x + SHIP_W / 2.0f, s.y + SHIP_H / 2.0f},
                                    SKYBLUE, 5, 80.0f);
                 }
-                else if (invulnTimer <= 0.0f && endPhase == 0)
+                else if (s.invulnTimer <= 0.0f && endPhase == 0)
                 {
-                    HitPlayer();
+                    HitPlayer(i);
                 }
+                break;
+            }
+            if (hitShip)
+            {
                 if (endPhase != 0)
                     return;
                 continue;
@@ -1428,16 +1692,29 @@ namespace si
             }
         }
 
-        // Aliens crush shields and end the game if they reach the player.
+        // Aliens crush shields and end the game if they reach the bottom
+        // or any active ship.
         for (auto &a : aliens)
         {
             if (!a.alive)
                 continue;
             Rectangle ar = AlienRect(a);
-            if ((CheckCollisionRecs(ar, shipRect) || ar.y + ar.height >= 604.0f) && !IsKamolia())
+            if (ar.y + ar.height >= 604.0f && ScoreMultiplier() <= 1)
             {
                 TriggerGameOver();
                 return;
+            }
+            for (int i = 0; i < playerCount; i++)
+            {
+                const Ship &s = ships[i];
+                if (!s.active)
+                    continue;
+                Rectangle shipRect = {s.x, s.y, (float)SHIP_W, (float)SHIP_H};
+                if (CheckCollisionRecs(ar, shipRect) && !IsKamolia(i))
+                {
+                    TriggerGameOver();
+                    return;
+                }
             }
             if (ar.y + ar.height < OBSTACLE_Y - 2.0f)
                 continue;
@@ -1500,6 +1777,13 @@ namespace si
         std::string scoreText = TextFormat("%05d", score);
         DrawRetro(scoreText.c_str(), (float)(FIELD_X + 25), 44.0f, 28.0f, yellow);
 
+        if (coop)
+        {
+            const char *modeLabel = "CO-OP";
+            Vector2 ml = MeasureRetro(modeLabel, 22.0f);
+            DrawRetro(modeLabel, FIELD_X + (FIELD_W - ml.x) / 2.0f, 18.0f, 22.0f, cyan);
+        }
+
         const char *highLabel = "HIGH-SCORE";
         Vector2 hl = MeasureRetro(highLabel, 24.0f);
         DrawRetro(highLabel, FIELD_X + FIELD_W - 25 - hl.x, 18.0f, 24.0f, yellow);
@@ -1521,8 +1805,34 @@ namespace si
         }
 
         // Bottom bar: remaining lives + level number.
-        for (int i = 0; i < lives; i++)
-            DrawShip((float)(FIELD_X + 25 + i * 44), (float)(BOTTOM_BAR_Y + 16), 3.0f, shipColor);
+        if (playerCount == 1)
+        {
+            const Ship &s = ships[0];
+            for (int i = 0; i < s.lives; i++)
+                DrawShip((float)(FIELD_X + 25 + i * 44), (float)(BOTTOM_BAR_Y + 16), 3.0f, s.color);
+        }
+        else
+        {
+            float x = (float)(FIELD_X + 25);
+            for (int p = 0; p < playerCount; p++)
+            {
+                const Ship &s = ships[p];
+                DrawRetro(p == 0 ? "P1" : "P2", x, (float)(BOTTOM_BAR_Y + 22), 18.0f,
+                          s.active ? s.color : GRAY);
+                x += 36.0f;
+                for (int i = 0; i < s.lives; i++)
+                {
+                    DrawShip(x, (float)(BOTTOM_BAR_Y + 16), 2.2f, s.color);
+                    x += 27.0f;
+                }
+                if (!s.active)
+                {
+                    DrawRetro("OUT", x, (float)(BOTTOM_BAR_Y + 22), 16.0f, GRAY);
+                    x += 34.0f;
+                }
+                x += 24.0f;
+            }
+        }
 
         std::string levelText = TextFormat("LEVEL %02d", currentLevel);
         Vector2 lv = MeasureRetro(levelText.c_str(), 28.0f);
@@ -1635,17 +1945,23 @@ namespace si
             DrawRectanglePro({FIELD_X + laser.pos.x, laser.pos.y, 4.0f, 15.0f}, {2.0f, 7.5f}, angle, orangeRed);
         }
 
-        // Player ship.
+        // Player ships.
         if (endPhase != 2)
         {
-            bool visible = invulnTimer <= 0.0f || fmod(invulnTimer * 10.0f, 2.0f) < 1.1f;
-            if (visible)
-                DrawShip(FIELD_X + playerX, playerY, 4.0f, shipColor);
-            if (shieldTimer > 0.0f)
+            for (int i = 0; i < playerCount; i++)
             {
-                float pulse = 0.65f + 0.35f * sinf(elapsedTime * 7.0f);
-                Vector2 center = {FIELD_X + playerX + SHIP_W / 2.0f, playerY + SHIP_H / 2.0f};
-                DrawRing(center, 28.0f, 32.0f, 0.0f, 360.0f, 32, Fade(SKYBLUE, pulse));
+                const Ship &s = ships[i];
+                if (!s.active)
+                    continue;
+                bool visible = s.invulnTimer <= 0.0f || fmod(s.invulnTimer * 10.0f, 2.0f) < 1.1f;
+                if (visible)
+                    DrawShip(FIELD_X + s.x, s.y, 4.0f, s.color);
+                if (s.shieldTimer > 0.0f)
+                {
+                    float pulse = 0.65f + 0.35f * sinf(elapsedTime * 7.0f);
+                    Vector2 center = {FIELD_X + s.x + SHIP_W / 2.0f, s.y + SHIP_H / 2.0f};
+                    DrawRing(center, 28.0f, 32.0f, 0.0f, 360.0f, 32, Fade(SKYBLUE, pulse));
+                }
             }
         }
 
@@ -1679,22 +1995,46 @@ namespace si
         DrawRetro(title2, 20 + (240 - m2.x) / 2.0f, 124.0f, 38.0f, yellow);
 
         DrawText("Controls", 36, 196, 24, uiAccent);
-        DrawText("Left/Right or A/D: Move", 28, 236, 17, LIGHTGRAY);
-        DrawText("W or Space: Shoot", 28, 266, 17, LIGHTGRAY);
-        DrawText("P: Pause / Resume", 28, 296, 17, LIGHTGRAY);
-        DrawText("Esc: Back to menu", 28, 326, 17, LIGHTGRAY);
+        if (playerCount == 1)
+        {
+            DrawText("Left/Right or A/D: Move", 28, 236, 17, LIGHTGRAY);
+            DrawText("W or Space: Shoot", 28, 266, 17, LIGHTGRAY);
+            DrawText("P: Pause / Resume", 28, 296, 17, LIGHTGRAY);
+            DrawText("Esc: Back to menu", 28, 326, 17, LIGHTGRAY);
 
-        DrawText("PILOT", 36, 382, 20, uiAccent);
-        DrawShip(36.0f, 418.0f, 2.5f, shipColor);
-        DrawText(playerName.c_str(), 82, 422, 20, WHITE);
+            DrawText("PILOT", 36, 382, 20, uiAccent);
+            DrawShip(36.0f, 418.0f, 2.5f, ships[0].color);
+            DrawText(ships[0].name.c_str(), 82, 422, 20, WHITE);
+
+            if (currentLevel > MAX_LEVEL)
+                DrawText("HIDDEN LEVEL", 36, 468, 18, cyan);
+            else
+                DrawText(TextFormat("Level %d of %d", currentLevel, MAX_LEVEL), 36, 468, 18, LIGHTGRAY);
+            DrawText(cfg->name, 36, 494, 16, GRAY);
+            if (ScoreMultiplier() > 1)
+                DrawText(TextFormat("x%d score bonus!", ScoreMultiplier()), 36, 522, 16, yellow);
+            return;
+        }
+
+        DrawText("P1: A/D move, W shoot", 28, 236, 16, LIGHTGRAY);
+        DrawText("P2: LEFT/RIGHT move", 28, 262, 16, LIGHTGRAY);
+        DrawText("    UP or ENTER shoot", 28, 284, 16, LIGHTGRAY);
+        DrawText("P: Pause / Resume", 28, 314, 16, LIGHTGRAY);
+        DrawText("Esc: Back to menu", 28, 340, 16, LIGHTGRAY);
+
+        DrawText("PILOTS", 36, 382, 20, uiAccent);
+        DrawShip(36.0f, 414.0f, 2.5f, ships[0].color);
+        DrawText(ships[0].name.c_str(), 82, 417, 18, ships[0].active ? WHITE : GRAY);
+        DrawShip(36.0f, 448.0f, 2.5f, ships[1].color);
+        DrawText(ships[1].name.c_str(), 82, 451, 18, ships[1].active ? WHITE : GRAY);
 
         if (currentLevel > MAX_LEVEL)
-            DrawText("HIDDEN LEVEL", 36, 468, 18, cyan);
+            DrawText("HIDDEN LEVEL", 36, 496, 18, cyan);
         else
-            DrawText(TextFormat("Level %d of %d", currentLevel, MAX_LEVEL), 36, 468, 18, LIGHTGRAY);
-        DrawText(cfg->name, 36, 494, 16, GRAY);
+            DrawText(TextFormat("Level %d of %d", currentLevel, MAX_LEVEL), 36, 496, 18, LIGHTGRAY);
+        DrawText(cfg->name, 36, 522, 16, GRAY);
         if (ScoreMultiplier() > 1)
-            DrawText(TextFormat("x%d score bonus!", ScoreMultiplier()), 36, 522, 16, yellow);
+            DrawText(TextFormat("x%d score bonus!", ScoreMultiplier()), 36, 548, 16, yellow);
     }
 
     void Game::DrawRightPanel()
@@ -1709,68 +2049,148 @@ namespace si
         for (int i = 0; i < (int)PowerUpType::Count; i++)
         {
             PowerUpType type = (PowerUpType)i;
+            if (type == PowerUpType::Revive)
+                continue;
             Color c = PowerUpColor(type);
             bool extraLife = (type == PowerUpType::ExtraLife);
             bool shield = (type == PowerUpType::Shield);
-            bool active = extraLife ? (lives <= 1)
-                                    : (shield ? (shieldTimer > 0.0f) : (powerTimers[i] > 0.0f));
             int bx = px;
             int by = 44 + i * 70;
             int bw = pw;
             int bh = 64;
 
+            if (playerCount == 1)
+            {
+                const Ship &s = ships[0];
+                bool active = extraLife ? (s.lives <= 1)
+                                        : (shield ? (s.shieldTimer > 0.0f) : (s.powerTimers[i] > 0.0f));
+
+                DrawRectangleRounded({(float)bx, (float)by, (float)bw, (float)bh}, 0.12f, 8, {38, 38, 34, 255});
+                DrawRectangleRoundedLinesEx({(float)bx, (float)by, (float)bw, (float)bh}, 0.12f, 8, 2.0f,
+                                            active ? c : Color{85, 85, 75, 255});
+
+                Rectangle icon = {(float)(bx + 10), (float)(by + 14), 36.0f, 36.0f};
+                DrawRectangleRounded(icon, 0.25f, 8, active ? c : Fade(c, 0.45f));
+                const char *shortLabel = PowerUpShort(type);
+                Vector2 ts = MeasureRetro(shortLabel, 17.0f);
+                Color labelColor = (type == PowerUpType::SpeedBoost) ? bgGrey : WHITE;
+                if (!active)
+                    labelColor = Fade(labelColor, 0.55f);
+                DrawRetro(shortLabel, icon.x + (icon.width - ts.x) / 2.0f, icon.y + (icon.height - ts.y) / 2.0f - 1.0f,
+                          17.0f, labelColor);
+
+                DrawText(PowerUpName(type), bx + 54, by + 5, 15, active ? WHITE : LIGHTGRAY);
+                DrawText(PowerUpDescription(type), bx + 54, by + 23, 12, GRAY);
+
+                if (extraLife)
+                {
+                    if (active)
+                        DrawText("READY - DROP NOW!", bx + 54, by + 43, 12, GREEN);
+                    else
+                        DrawText("AT 1 LIFE ONLY", bx + 54, by + 43, 12, {110, 110, 100, 255});
+                    continue;
+                }
+
+                Rectangle barBg = {(float)(bx + 54), (float)(by + 43), 176.0f, 5.0f};
+                DrawRectangleRec(barBg, {24, 24, 22, 255});
+                if (shield)
+                {
+                    if (active)
+                    {
+                        float ratio = std::max(0.0f, std::min(1.0f, s.shieldTimer / POWERUP_DURATION));
+                        DrawRectangleRec({barBg.x, barBg.y, barBg.width * ratio, barBg.height}, c);
+                        DrawText(TextFormat("%.1fs left", s.shieldTimer), bx + 54, by + 50, 12, c);
+                    }
+                    else
+                    {
+                        DrawText("L4-5: SHIELDS DOWN", bx + 54, by + 50, 12, {110, 110, 100, 255});
+                    }
+                    continue;
+                }
+
+                if (active)
+                {
+                    float ratio = std::max(0.0f, std::min(1.0f, s.powerTimers[i] / POWERUP_DURATION));
+                    DrawRectangleRec({barBg.x, barBg.y, barBg.width * ratio, barBg.height}, c);
+                    DrawText(TextFormat("%.1fs left", s.powerTimers[i]), bx + 54, by + 50, 12, c);
+                }
+                else
+                {
+                    DrawText("INACTIVE", bx + 54, by + 50, 12, {110, 110, 100, 255});
+                }
+                continue;
+            }
+
+            // Co-op: show both pilots' own timers and lives on each card.
+            bool anyActive = false;
+            for (int p = 0; p < playerCount; p++)
+            {
+                const Ship &s = ships[p];
+                if (!s.active)
+                    continue;
+                bool act = extraLife ? (s.lives <= 1)
+                                     : (shield ? (s.shieldTimer > 0.0f) : (s.powerTimers[i] > 0.0f));
+                anyActive = anyActive || act;
+            }
+
             DrawRectangleRounded({(float)bx, (float)by, (float)bw, (float)bh}, 0.12f, 8, {38, 38, 34, 255});
             DrawRectangleRoundedLinesEx({(float)bx, (float)by, (float)bw, (float)bh}, 0.12f, 8, 2.0f,
-                                        active ? c : Color{85, 85, 75, 255});
+                                        anyActive ? c : Color{85, 85, 75, 255});
 
             Rectangle icon = {(float)(bx + 10), (float)(by + 14), 36.0f, 36.0f};
-            DrawRectangleRounded(icon, 0.25f, 8, active ? c : Fade(c, 0.45f));
+            DrawRectangleRounded(icon, 0.25f, 8, anyActive ? c : Fade(c, 0.45f));
             const char *shortLabel = PowerUpShort(type);
             Vector2 ts = MeasureRetro(shortLabel, 17.0f);
             Color labelColor = (type == PowerUpType::SpeedBoost) ? bgGrey : WHITE;
-            if (!active)
+            if (!anyActive)
                 labelColor = Fade(labelColor, 0.55f);
             DrawRetro(shortLabel, icon.x + (icon.width - ts.x) / 2.0f, icon.y + (icon.height - ts.y) / 2.0f - 1.0f,
                       17.0f, labelColor);
 
-            DrawText(PowerUpName(type), bx + 54, by + 5, 15, active ? WHITE : LIGHTGRAY);
-            DrawText(PowerUpDescription(type), bx + 54, by + 23, 12, GRAY);
-
-            if (extraLife)
+            DrawText(PowerUpName(type), bx + 54, by + 3, 14, anyActive ? WHITE : LIGHTGRAY);
+            for (int p = 0; p < playerCount; p++)
             {
-                if (active)
-                    DrawText("READY - DROP NOW!", bx + 54, by + 43, 12, GREEN);
-                else
-                    DrawText("AT 1 LIFE ONLY", bx + 54, by + 43, 12, {110, 110, 100, 255});
-                continue;
-            }
-
-            Rectangle barBg = {(float)(bx + 54), (float)(by + 43), 176.0f, 5.0f};
-            DrawRectangleRec(barBg, {24, 24, 22, 255});
-            if (shield)
-            {
-                if (active)
+                const Ship &s = ships[p];
+                int lineY = by + (p == 0 ? 20 : 36);
+                float ratio = 0.0f;
+                std::string status = "--";
+                if (!s.active)
                 {
-                    float ratio = std::max(0.0f, std::min(1.0f, shieldTimer / POWERUP_DURATION));
+                    status = "OUT";
+                }
+                else if (extraLife)
+                {
+                    if (s.lives <= 1)
+                    {
+                        status = "READY";
+                        ratio = 1.0f;
+                    }
+                    else
+                    {
+                        status = TextFormat("%d LIVES", s.lives);
+                        ratio = std::min(1.0f, s.lives / 5.0f);
+                    }
+                }
+                else if (shield)
+                {
+                    if (s.shieldTimer > 0.0f)
+                    {
+                        status = TextFormat("%.1fs", s.shieldTimer);
+                        ratio = std::max(0.0f, std::min(1.0f, s.shieldTimer / POWERUP_DURATION));
+                    }
+                }
+                else if (s.powerTimers[i] > 0.0f)
+                {
+                    status = TextFormat("%.1fs", s.powerTimers[i]);
+                    ratio = std::max(0.0f, std::min(1.0f, s.powerTimers[i] / POWERUP_DURATION));
+                }
+
+                Color rowColor = s.active ? s.color : GRAY;
+                DrawText(TextFormat("P%d %s", p + 1, status.c_str()), bx + 54, lineY, 12, rowColor);
+                Rectangle barBg = {(float)(bx + 122), (float)(lineY + 4), 102.0f, 4.0f};
+                DrawRectangleRec(barBg, {24, 24, 22, 255});
+                if (ratio > 0.0f)
                     DrawRectangleRec({barBg.x, barBg.y, barBg.width * ratio, barBg.height}, c);
-                    DrawText(TextFormat("%.1fs left", shieldTimer), bx + 54, by + 50, 12, c);
-                }
-                else
-                {
-                    DrawText("L4-5: SHIELDS DOWN", bx + 54, by + 50, 12, {110, 110, 100, 255});
-                }
-                continue;
-            }
-
-            if (active)
-            {
-                float ratio = std::max(0.0f, std::min(1.0f, powerTimers[i] / POWERUP_DURATION));
-                DrawRectangleRec({barBg.x, barBg.y, barBg.width * ratio, barBg.height}, c);
-                DrawText(TextFormat("%.1fs left", powerTimers[i]), bx + 54, by + 50, 12, c);
-            }
-            else
-            {
-                DrawText("INACTIVE", bx + 54, by + 50, 12, {110, 110, 100, 255});
             }
         }
 
@@ -1793,9 +2213,15 @@ namespace si
         DrawText("It always drops a power-up", px + 24, 512, 15, GRAY);
         DrawText("Kill aliens to make random", px + 24, 546, 15, GRAY);
         DrawText("drops fall - catch them!", px + 24, 568, 15, GRAY);
-        DrawText("1UP only drops at 1 life", px + 24, 598, 15, GREEN);
-        DrawText("Shield drops in L4-L5 when", px + 24, 624, 14, SKYBLUE);
-        DrawText("the bunker shields are down", px + 24, 644, 14, SKYBLUE);
+            if (coop)
+            {
+                DrawText("REV drops until caught", px + 24, 598, 15, GREEN);
+                DrawText("Catch it to revive partner", px + 24, 615, 14, GREEN);
+            }
+            else
+                DrawText("1UP only drops at 1 life", px + 24, 598, 15, GREEN);
+            DrawText("Shield drops in L4-L5 when", px + 24, 634, 14, SKYBLUE);
+            DrawText("the bunker shields are down", px + 24, 650, 14, SKYBLUE);
     }
 
     void Game::DrawPauseOverlay()
@@ -1818,6 +2244,13 @@ namespace si
         const char *ready = cfg->bossLevel ? "Brace yourself..." : "Get ready...";
         Vector2 rw = MeasureRetro(ready, 20.0f);
         DrawRetro(ready, FIELD_X + (FIELD_W - rw.x) / 2.0f, 404.0f, 20.0f, LIGHTGRAY);
+
+        if (coop)
+        {
+            const char *team = "2 SHIPS - SHARED SCORE";
+            Vector2 tm = MeasureRetro(team, 18.0f);
+            DrawRetro(team, FIELD_X + (FIELD_W - tm.x) / 2.0f, 436.0f, 18.0f, cyan);
+        }
     }
 
     void Game::DrawEndOverlay()
@@ -1829,7 +2262,7 @@ namespace si
         DrawRetro(text, FIELD_X + (FIELD_W - tw.x) / 2.0f, 300.0f, 46.0f, color);
         if (endPhase == 2)
         {
-            const char *sub = "No lives left";
+            const char *sub = coop ? "CO-OP MISSION FAILED" : "No lives left";
             Vector2 sw = MeasureRetro(sub, 20.0f);
             DrawRetro(sub, FIELD_X + (FIELD_W - sw.x) / 2.0f, 366.0f, 20.0f, LIGHTGRAY);
         }

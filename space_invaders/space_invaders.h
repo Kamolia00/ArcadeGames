@@ -48,8 +48,9 @@ namespace si
         SpeedBoost = 2,
         ExtraLife = 3,
         Shield = 4,
+        Revive = 5,
         TimedCount = 3,
-        Count = 5
+        Count = 6
     };
 
     // Shared retro font + ship drawing helpers (implemented in game.cpp).
@@ -88,16 +89,39 @@ namespace si
     class Game
     {
     public:
-        Game(const std::string &playerName, Color shipColor);
+        // `coop` adds a second ship. Both ships share the score but keep their
+        // own lives, power-up timers and shields.
+        Game(const std::string &playerName, Color shipColor,
+             bool coop = false,
+             const std::string &player2Name = "",
+             Color player2Color = BLUE);
         ~Game();
 
         // Runs one level. `score` is cumulative across the campaign and is
         // updated in place. `startingHighScore` is used for the HUD only.
         // `startingLives` lets the hidden level carry lives over without resetting.
-        LevelOutcome runLevel(int level, int &score, int startingHighScore, int startingLives = 3);
-        int LivesLeft() const { return lives; }
+        // `freshStart` revives every pilot (used when restarting after a game over).
+        LevelOutcome runLevel(int level, int &score, int startingHighScore, int startingLives = 3,
+                              bool freshStart = false);
+        int LivesLeft() const;
 
     private:
+        static const int MAX_PLAYERS = 2;
+
+        struct Ship
+        {
+            std::string name;
+            Color color;
+            float x;
+            float y;
+            float fireCooldown;
+            float invulnTimer;
+            float shieldTimer;
+            float powerTimers[3];
+            int lives;
+            bool active;
+        };
+
         struct Alien
         {
             int type;
@@ -115,6 +139,7 @@ namespace si
             Vector2 pos; // centre
             Vector2 vel;
             int damage;
+            int owner; // 0/1 = player ship, -1 = enemy
             bool fromPlayer;
             bool active;
         };
@@ -166,8 +191,9 @@ namespace si
             bool alive;
         };
 
-        std::string playerName;
-        Color shipColor;
+        Ship ships[MAX_PLAYERS];
+        int playerCount;
+        bool coop;
 
         // Loaded assets.
         Texture2D alienTex[3];
@@ -182,17 +208,9 @@ namespace si
         // Level state.
         int currentLevel;
         const LevelConfig *cfg;
-        int lives;
         int score;
         int highScore;
-
-        float playerX;
-        float playerY;
-        float fireCooldown;
-        float invulnTimer;
-        float shieldTimer;
         bool shieldDropTriggered;
-        float powerTimers[3];
 
         std::vector<Alien> aliens;
         std::vector<Laser> playerLasers;
@@ -232,12 +250,13 @@ namespace si
         float endTimer;
         float hitFlashScreen;
         bool paused;
+        float reviveSpawnTimer;
 
         void LoadAssets();
         void UnloadAssets();
         void PlaySfx(int index, float volume = 1.0f);
 
-        void ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives);
+        void ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives, bool freshStart);
         void Update(float dt);
         void UpdatePlayer(float dt);
         void UpdateAliens(float dt);
@@ -251,15 +270,16 @@ namespace si
         void UpdateParticles(float dt);
         void CheckCollisions();
 
-        void FirePlayerLaser();
+        void FirePlayerLaser(int index);
         void MoveAliensDown(float dy);
         void KillAlien(size_t index);
         void DamageAlien(size_t index, int damage);
         void DamageBoss(int damage);
         void DamageMinion(size_t index, int damage);
-        void HitPlayer();
+        void HitPlayer(int index);
         void SpawnEnemyLaser(Vector2 pos, Vector2 vel);
         void SpawnPowerUp(Vector2 center, int forcedType = -1);
+        void SpawnReviveDrop();
         void SpawnExplosion(Vector2 center, Color color, int count, float speed = 190.0f);
         void TriggerLevelClear();
         void TriggerGameOver();
@@ -274,7 +294,12 @@ namespace si
         int BossPhaseForHp() const;
         float CurrentAlienSpeed() const;
         int ScoreMultiplier() const;
-        bool IsKamolia() const;
+        int ActiveShipCount() const;
+        int PickTargetShip() const;
+        int FindFallenTeammate(int catcherIndex) const;
+        bool AnyShipOnLastLife() const;
+        bool AnyShipWithoutShield() const;
+        bool IsKamolia(int index) const;
         bool BunkerShieldsDown() const;
 
         void Draw();
