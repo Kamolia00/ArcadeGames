@@ -13,11 +13,11 @@ A collection of classic arcade games built with C++ and [raylib](https://www.ray
 | **Snake** | Classic, Timed |
 | **Pong** | PvP, vs AI |
 | **Tetris** | Single player, in-memory high scores |
-| **Space Invaders** | Single-player 5-level campaign with a boss, random power-ups and in-memory high scores |
+| **Space Invaders** | Solo and local 2-player Co-op, 5-level campaign with a boss, random power-ups and in-memory high scores |
 
 ### Space Invaders
 
-Enter a pilot name, pick a ship colour (GREEN, RED, BLUE or DARKGREEN), then fight through five levels:
+Choose **Solo** or **Co-op (2 Players)**, then enter the pilot name(s) and pick a ship colour (GREEN, RED, BLUE or DARKGREEN) for each pilot. Both modes fight through five levels:
 
 | Level | Challenge |
 |-------|-----------|
@@ -29,12 +29,26 @@ Enter a pilot name, pick a ship colour (GREEN, RED, BLUE or DARKGREEN), then fig
 
 Destroyed aliens can drop timed power-ups: **2X** damage, **2B** double shot, or **>>** speed boost. When you are down to your last life, a **1UP** capsule drops to give you an extra ship. In levels 4 and 5, once the bunker shields are down, a **SH** shield capsule spawns and grants a temporary force field. Mystery ships are worth 500 points and always drop a power-up.
 
-| Key | Action |
-|-----|--------|
-| Left / Right or A / D | Move ship |
-| W or Space | Shoot |
-| P | Pause / resume |
-| Esc | Back to menu |
+#### Co-op rules
+
+- Both ships share one score; the team entry on the high-score board is stored as `Pilot1 & Pilot2`.
+- Each pilot has their own lives, shields and power-up timers. Power-ups are first-come, first-served.
+- If a pilot runs out of lives, a **REV** capsule drops. The surviving pilot can catch it to revive their partner with 1 life (the revived pilot gets a short invulnerability window).
+- More **REV** capsules keep dropping every few seconds while a pilot is down, including in the next level, so the survivor gets repeated chances to catch one.
+- A fallen pilot does **not** come back automatically at the next level; they stay out until a REV capsule is picked up (or a fresh run is started after game over).
+- The level only ends in game over when both pilots are out, or when the aliens reach the bottom. Active pilots get their lives reset to 3 at the start of each new level.
+- The game is paused for both pilots with `P` and ended with `Esc`.
+
+| Mode | Key | Action |
+|------|-----|--------|
+| Solo | Left / Right or A / D | Move ship |
+| Solo | W or Space | Shoot |
+| Co-op Player 1 | A / D | Move ship |
+| Co-op Player 1 | W | Shoot |
+| Co-op Player 2 | Left / Right | Move ship |
+| Co-op Player 2 | Up or Enter | Shoot |
+| Both | P | Pause / resume |
+| Both | Esc | Back to menu |
 
 ### Tetris controls
 

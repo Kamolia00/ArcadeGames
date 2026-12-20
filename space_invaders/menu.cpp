@@ -121,13 +121,75 @@ namespace si
             }
             for (int i = 0; i < top; i++)
             {
+                std::string shown = entries[i].first;
+                if (shown.size() > 24)
+                    shown = shown.substr(0, 23) + "~";
                 const char *line = TextFormat("%d. %s - %d",
-                                              i + 1, entries[i].first.c_str(), entries[i].second);
+                                              i + 1, shown.c_str(), entries[i].second);
                 DrawText(line, x, y + titleSize + 14 + i * (lineSize + 9), lineSize, WHITE);
             }
         }
 
-        bool ShowNameScreen(std::string &name)
+        int ShowModeScreen()
+        {
+            Rectangle soloBtn = {490, 330, 300, 60};
+            Rectangle coopBtn = {490, 410, 300, 60};
+            Rectangle backBtn = {490, 500, 300, 60};
+
+            BeginDrawing();
+            EndDrawing();
+
+            while (!WindowShouldClose())
+            {
+                UpdateSpaceMusic();
+
+                if (IsKeyPressed(KEY_ESCAPE))
+                    return 0;
+
+                if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
+                {
+                    Vector2 mouse = GetMousePosition();
+                    if (CheckCollisionPointRec(mouse, mute_btn))
+                        mutedBGm = !mutedBGm;
+                    if (CheckCollisionPointRec(mouse, soloBtn))
+                        return 1;
+                    if (CheckCollisionPointRec(mouse, coopBtn))
+                        return 2;
+                    if (CheckCollisionPointRec(mouse, backBtn))
+                        return 0;
+                }
+
+                BeginDrawing();
+                DrawMenuBackground();
+                DrawTitle(84.0f, 56.0f);
+
+                const char *subtitle = "5 LEVELS - 1 BOSS - RANDOM POWER-UPS";
+                Vector2 sw = MeasureRetro(subtitle, 20.0f);
+                DrawRetro(subtitle, (WINDOW_W - sw.x) / 2.0f, 172.0f, 20.0f, LIGHTGRAY);
+
+                const char *prompt = "Choose game mode:";
+                Vector2 pw = MeasureRetro(prompt, 28.0f);
+                DrawRetro(prompt, (WINDOW_W - pw.x) / 2.0f, 244.0f, 28.0f, WHITE);
+
+                const char *coopHint = "Co-op: 2 ships, own lives, shared score";
+                Vector2 chw = MeasureRetro(coopHint, 16.0f);
+                DrawRetro(coopHint, (WINDOW_W - chw.x) / 2.0f, 290.0f, 16.0f, cyan);
+
+                menu_ui::DrawMenuButton(soloBtn, "Solo", 25);
+                menu_ui::DrawMenuButton(coopBtn, "Co-op (2 Players)", 25);
+                menu_ui::DrawMenuButton(backBtn, "Back", 25);
+                menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
+
+                const char *hint = "Esc = Back";
+                int hw = MeasureText(hint, 18);
+                DrawText(hint, (WINDOW_W - hw) / 2, 590, 18, GRAY);
+
+                EndDrawing();
+            }
+            return 0;
+        }
+
+        bool ShowNameScreen(std::string &name, const char *label = "Enter your pilot name:")
         {
             Rectangle backBtn = {490, 500, 300, 60};
             Rectangle contBtn = {490, 412, 300, 60};
@@ -182,7 +244,6 @@ namespace si
                 Vector2 sw = MeasureRetro(subtitle, 20.0f);
                 DrawRetro(subtitle, (WINDOW_W - sw.x) / 2.0f, 172.0f, 20.0f, LIGHTGRAY);
 
-                const char *label = "Enter your pilot name:";
                 Vector2 lw = MeasureRetro(label, 26.0f);
                 DrawRetro(label, (WINDOW_W - lw.x) / 2.0f, 284.0f, 26.0f, WHITE);
 
@@ -341,7 +402,9 @@ namespace si
 
         int ShowPostGameScreen(PostMode mode, int level, int score,
                                const std::string &name, Color shipColor,
-                               bool newHigh, int livesLeft = 0, int respawnsLeft = 0)
+                               bool newHigh, int livesLeft = 0, int respawnsLeft = 0,
+                               bool coop = false, const std::string &name2 = "",
+                               Color color2 = BLUE)
         {
             Rectangle playBtn = {470, 540, 160, 55};
             Rectangle menuBtn = {650, 540, 160, 55};
@@ -398,12 +461,16 @@ namespace si
                 Vector2 hw = MeasureRetro(heading, 44.0f);
                 DrawRetro(heading, (WINDOW_W - hw.x) / 2.0f, 112.0f, 44.0f, headingColor);
 
-                std::string scoreLine = TextFormat("%s  -  %d points", name.c_str(), score);
+                std::string displayName = coop ? (name + " & " + name2) : name;
+                std::string scoreLine = TextFormat("%s  -  %d points", displayName.c_str(), score);
                 Vector2 slw = MeasureRetro(scoreLine.c_str(), 24.0f);
-                // Ship preview next to the score line in the player's colour.
-                float shipX = (WINDOW_W - (slw.x + 56)) / 2.0f;
+                // Ship preview(s) next to the score line in each pilot's colour.
+                float prefixW = coop ? 76.0f : 40.0f;
+                float shipX = (WINDOW_W - (slw.x + prefixW)) / 2.0f;
                 DrawShip(shipX, 174.0f, 2.5f, shipColor);
-                DrawRetro(scoreLine.c_str(), shipX + 40.0f, 174.0f, 24.0f, WHITE);
+                if (coop)
+                    DrawShip(shipX + 34.0f, 174.0f, 2.5f, color2);
+                DrawRetro(scoreLine.c_str(), shipX + prefixW, 174.0f, 24.0f, WHITE);
 
                 float infoY = 208.0f;
                 if (newHigh)
@@ -486,28 +553,74 @@ void playSpaceInvaders()
     BeginDrawing();
     EndDrawing();
 
-    std::string name;
-    Color shipColor = GREEN;
+    std::string name1;
+    std::string name2;
+    Color color1 = GREEN;
+    Color color2 = BLUE;
     bool exitToMenu = false;
 
     while (!WindowShouldClose() && !exitToMenu)
     {
-        if (!ShowNameScreen(name))
+        int mode = ShowModeScreen();
+        if (mode == 0)
             break;
-        if (!ShowColorScreen(name, shipColor))
+        bool coop = (mode == 2);
+
+        // Setup: P1 name -> P1 colour -> (co-op) P2 name -> P2 colour.
+        bool cancel = false;
+        int step = 0;
+        while (!cancel && step < 4 && !WindowShouldClose())
+        {
+            if (step == 0)
+            {
+                if (ShowNameScreen(name1, coop ? "Player 1 - enter your pilot name:"
+                                               : "Enter your pilot name:"))
+                    step = 1;
+                else
+                    cancel = true; // back -> mode select
+            }
+            else if (step == 1)
+            {
+                if (ShowColorScreen(name1, color1))
+                    step = coop ? 2 : 4;
+                else
+                    step = 0; // back -> P1 name
+            }
+            else if (step == 2)
+            {
+                if (ShowNameScreen(name2, "Player 2 - enter your pilot name:"))
+                    step = 3;
+                else
+                    step = 1; // back -> P1 colour
+            }
+            else
+            {
+                if (ShowColorScreen(name2, color2))
+                    step = 4;
+                else
+                    step = 2; // back -> P2 name
+            }
+        }
+        if (WindowShouldClose())
+            break;
+        if (cancel || step < 4)
             continue;
 
-        Game game(name, shipColor);
+        std::string teamName = coop ? (name1 + " & " + name2) : name1;
+
+        Game game(name1, color1, coop, name2, color2);
         int score = 0;
         int level = 1;
         int startingLives = 3;
         int respawnsLeft = 2; // Hidden level: spawn again with 1 life, max twice.
+        bool freshStart = true;
 
         while (!WindowShouldClose())
         {
             int startingHigh = LeaderboardBest();
-            LevelOutcome outcome = game.runLevel(level, score, startingHigh, startingLives);
-            bool newHigh = UpdateLeaderboard(name, score);
+            LevelOutcome outcome = game.runLevel(level, score, startingHigh, startingLives, freshStart);
+            freshStart = false;
+            bool newHigh = UpdateLeaderboard(teamName, score);
 
             if (outcome == LevelOutcome::ExitToMenu)
                 break;
@@ -519,21 +632,24 @@ void playSpaceInvaders()
                 int livesLeft = game.LivesLeft();
                 if (outcome == LevelOutcome::GameOver)
                 {
-                    int choice = ShowPostGameScreen(PostMode::HiddenGameOver, level, score, name,
-                                                    shipColor, newHigh, livesLeft, respawnsLeft);
+                    int choice = ShowPostGameScreen(PostMode::HiddenGameOver, level, score, name1,
+                                                    color1, newHigh, livesLeft, respawnsLeft,
+                                                    coop, name2, color2);
                     if (WindowShouldClose())
                         break;
                     if (choice == 1 && respawnsLeft > 0)
                     {
                         respawnsLeft--;
                         startingLives = 1;
+                        freshStart = true; // Spawn again: both pilots get 1 life.
                         continue;
                     }
                     break;
                 }
 
-                int choice = ShowPostGameScreen(PostMode::HiddenComplete, level, score, name,
-                                                shipColor, newHigh, livesLeft, respawnsLeft);
+                int choice = ShowPostGameScreen(PostMode::HiddenComplete, level, score, name1,
+                                                color1, newHigh, livesLeft, respawnsLeft,
+                                                coop, name2, color2);
                 if (WindowShouldClose())
                     break;
                 if (choice == 1)
@@ -547,7 +663,8 @@ void playSpaceInvaders()
 
             if (outcome == LevelOutcome::GameOver)
             {
-                int choice = ShowPostGameScreen(PostMode::GameOver, level, score, name, shipColor, newHigh);
+                int choice = ShowPostGameScreen(PostMode::GameOver, level, score, name1, color1,
+                                                newHigh, 0, 0, coop, name2, color2);
                 if (WindowShouldClose())
                     break;
                 if (choice == 1)
@@ -556,6 +673,7 @@ void playSpaceInvaders()
                     level = 1;
                     startingLives = 3;
                     respawnsLeft = 2;
+                    freshStart = true; // New run: both pilots start fresh.
                     continue;
                 }
                 break;
@@ -564,8 +682,9 @@ void playSpaceInvaders()
             if (level >= MAX_LEVEL)
             {
                 int livesLeft = game.LivesLeft();
-                int choice = ShowPostGameScreen(PostMode::Victory, level, score, name,
-                                                shipColor, newHigh, livesLeft, respawnsLeft);
+                int choice = ShowPostGameScreen(PostMode::Victory, level, score, name1,
+                                                color1, newHigh, livesLeft, respawnsLeft,
+                                                coop, name2, color2);
                 if (WindowShouldClose())
                     break;
                 if (choice == 1)
@@ -577,7 +696,8 @@ void playSpaceInvaders()
                 break;
             }
 
-            int choice = ShowPostGameScreen(PostMode::LevelComplete, level, score, name, shipColor, newHigh);
+            int choice = ShowPostGameScreen(PostMode::LevelComplete, level, score, name1, color1,
+                                            newHigh, 0, 0, coop, name2, color2);
             if (WindowShouldClose())
                 break;
             if (choice == 1)
