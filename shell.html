@@ -664,10 +664,17 @@
         if (!document.body.classList.contains('auth-locked')) canvas.focus();
     });
 
-    // Emscripten cancels Backspace/Tab defaults; keep keys typed in the name box away from it
-    ['keydown', 'keypress', 'keyup'].forEach(function (type) {
+    // Emscripten's GLFW keyboard handler runs on window in capture phase and
+    // cancels Backspace/Tab defaults. Keep keys typed in the hidden name box
+    // and in the login overlay fields away from it so normal editing works.
+    [
+        'keydown', 'keypress', 'keyup'
+    ].forEach(function (type) {
         window.addEventListener(type, function (e) {
-            if (e.target === nameInput) e.stopImmediatePropagation();
+            var overlay = document.getElementById('authOverlay');
+            if (e.target === nameInput || (overlay && overlay.contains(e.target))) {
+                e.stopImmediatePropagation();
+            }
         }, true);
     });
 
