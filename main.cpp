@@ -17,6 +17,9 @@
 #include "ui/button_helpers.h"
 #include <cstdlib>
 #include <ctime>
+#ifdef PLATFORM_WEB
+#include <emscripten.h>
+#endif
 
 Font font;
 bool mutedBGm = false;
@@ -28,6 +31,20 @@ float starX[80], starY[80], starSpeed[80], starSize[80];
 float rocketX = -60.0f;
 float rocketY = 600.0f;
 float rocketSpeed = 3.0f;
+
+#ifdef PLATFORM_WEB
+// The DOM login overlay's MUTE button calls these so it toggles the same
+// mutedBGm flag as the desktop GUI login screen's MUTE button.
+extern "C" EMSCRIPTEN_KEEPALIVE void ArcadeToggleMute()
+{
+    mutedBGm = !mutedBGm;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE int ArcadeIsMuted()
+{
+    return mutedBGm ? 1 : 0;
+}
+#endif
 
 int showmenu_main()
 {

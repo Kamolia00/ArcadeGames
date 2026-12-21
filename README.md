@@ -6,13 +6,14 @@ A collection of classic arcade games built with C++ and [raylib](https://www.ray
 
 ## Login (web build)
 
-The web build opens a **Log In** screen styled like the desktop GUI (animated starfield, flying rocket, arcade tabs and buttons) before the arcade menu and blocks all game input until the player signs in.
+The web build opens a **Log In** screen that is a pixel-exact copy of the desktop GUI login (same raylib pixel font, layout, animated starfield + flying rocket, tabs, inputs, buttons, and **MUTE** button) before the arcade menu and blocks all game input until the player signs in.
 
 - Enter a username and password and press **Log In**.
 - If the account exists and the password is correct, the overlay closes and the game unlocks.
 - If no matching account exists, it says **"No account found with that username and password. Please create a new account."** and highlights the **Create Account** button.
 - Click **Create Account**, pick a username/password (username: 3-20 letters, numbers or `_`; password: at least 6 characters), and the new account is created and logged in automatically.
 - Taking an existing username shows "That username already exists. Please log in instead."
+- The bottom-left **MUTE / SOUND** button matches the desktop GUI (red **MUTE** when playing, green **SOUND** when muted) and toggles the game music from the login screen too.
 - A small **Log Out (username)** button appears at the top-right while signed in; logging out immediately covers the game with the login screen and reloads smoothly so the starfield/rocket animation keeps its phase without glitching, resetting the game to the main menu.
 - A hidden built-in admin account is seeded automatically (in both local test mode and Firebase mode) and is not shown in the login UI.
 - Games no longer ask for a username: **every game uses your login name automatically**. In local PvP/Co-op the second player is simply called `Player 2`.
@@ -26,7 +27,7 @@ The web login uses one Firebase project: **Firebase Authentication** for usernam
 3. **Authentication -> Sign-in method**: enable **Email/Password** only. Do not enable email verification.
 4. **Firestore Database**: create the default database in production mode.
 5. Publish the security rules from `firestore.rules` (paste them in **Firestore -> Rules**, or edit `.firebaserc` and run `firebase deploy --only firestore:rules`).
-6. Rebuild or reload the web page. The mode badge at the top-right changes from **LOCAL TEST MODE** to **FIREBASE CONNECTED**.
+6. Rebuild or reload the web page. The login screen switches from local test mode to **Firebase mode** (the footer hint updates; the mode badge stays hidden to keep the login screen identical to the desktop GUI).
 7. Hidden admin account: on first load with no signed-in session, the page checks that the built-in admin account exists and creates it automatically if missing. If that auto-creation fails (for example Email/Password was not enabled yet, or the account already exists with a different password), create it manually in **Firebase Console -> Authentication -> Users -> Add user** (the built-in admin credentials are kept out of the UI and docs).
 
 How usernames work without email:

@@ -407,6 +407,7 @@ function showOverlay() {
   document.body.classList.add("auth-locked");
   logoutBtn.hidden = true;
   if (canvas) canvas.blur();
+  if (window.arcadeLoginScene) window.arcadeLoginScene.show();
   setTimeout(() => usernameInput.focus(), 30);
 }
 
@@ -420,6 +421,7 @@ function showSignedIn(user) {
   logoutBtn.hidden = false;
   logoutBtn.textContent = `Log Out (${user.username})`;
   if (canvas) canvas.focus();
+  if (window.arcadeLoginScene) window.arcadeLoginScene.hide();
 
   window.dispatchEvent(new CustomEvent("arcade-auth-changed", {
     detail: { user: { username: user.username, uid: user.uid || null }, backend: backend ? backend.kind : "none" }
@@ -561,6 +563,7 @@ logoutBtn.addEventListener("click", async () => {
   document.body.classList.add("auth-locked");
   logoutBtn.hidden = true;
   if (canvas) canvas.blur();
+  if (window.arcadeLoginScene) window.arcadeLoginScene.show();
 
   try {
     await backend.logout();

@@ -4,32 +4,17 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <title>Arcade Games By Kamolia</title>
-    <script>
-        // Keep the animated starfield/rocket phase continuous across the logout reload.
-        (function () {
-            var key = "arcadeSceneEpochV1";
-            var now = Date.now();
-            var epoch = Number(sessionStorage.getItem(key) || 0);
-            if (!isFinite(epoch) || epoch <= 0 || epoch > now) {
-                epoch = now;
-                try { sessionStorage.setItem(key, String(epoch)); } catch (_) {}
-            }
-            var elapsed = Math.max(0, (now - epoch) / 1000);
-            document.documentElement.style.setProperty("--scene-delay", (-elapsed).toFixed(3) + "s");
-        })();
-    </script>
-
     <style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
         body { display: flex; align-items: center; justify-content: center; }
         [hidden] { display: none !important; }
-        canvas {
+        canvas#canvas {
             display: block;
             outline: none;
             width: min(100vw, calc(100vh * 16 / 9));
             height: min(100vh, calc(100vw * 9 / 16));
         }
-        body.auth-locked canvas { pointer-events: none; }
+        body.auth-locked canvas#canvas { pointer-events: none; }
         #nameInput {
             position: absolute;
             left: 0;
@@ -47,7 +32,7 @@
             display: none;
         }
 
-        /* ---------- Login / Create Account overlay (matches the desktop GUI menu) ---------- */
+        /* ---------- Login / Create Account overlay: pixel-exact copy of the desktop GUI ---------- */
         #authOverlay {
             position: fixed;
             inset: 0;
@@ -55,264 +40,77 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 18px;
-            box-sizing: border-box;
-            overflow: hidden auto;
-            background-color: #141428;
-            color: #f4f8ff;
-            font-family: "Lucida Console", Consolas, "Courier New", monospace;
+            overflow: hidden;
+            background: #000;
         }
-        .auth-star-layer {
+        #authStage {
             position: absolute;
-            inset: 0;
-            pointer-events: none;
-            z-index: 0;
-            animation-delay: var(--scene-delay, 0s);
-            animation-timing-function: linear;
-            animation-iteration-count: infinite;
+            left: 50%;
+            top: 50%;
+            width: 1280px;
+            height: 720px;
+            overflow: hidden;
+            background: rgb(20, 20, 40);
+            transform-origin: center center;
+            transform: translate(-50%, -50%) scale(var(--stage-scale, 1));
         }
-        .auth-stars-far {
-            background-image:
-                radial-gradient(circle at 17% 23%, rgba(255, 255, 255, 0.8) 0 1px, transparent 1.6px),
-                radial-gradient(circle at 66% 71%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1.5px),
-                radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.35) 0 1px, transparent 1.5px);
-            background-size: 173px 151px;
-            animation-name: starScrollFar;
-            animation-duration: 24s;
-        }
-        .auth-stars-mid {
-            background-image:
-                radial-gradient(circle at 31% 44%, rgba(255, 255, 255, 0.75) 0 1.2px, transparent 1.8px),
-                radial-gradient(circle at 74% 18%, rgba(255, 255, 255, 0.45) 0 1.1px, transparent 1.7px);
-            background-size: 241px 197px;
-            animation-name: starScrollMid;
-            animation-duration: 15s;
-        }
-        .auth-stars-near {
-            background-image:
-                radial-gradient(circle at 42% 63%, rgba(255, 255, 255, 0.9) 0 1.5px, transparent 2.2px),
-                radial-gradient(circle at 82% 27%, rgba(255, 255, 255, 0.55) 0 1.3px, transparent 2px);
-            background-size: 311px 263px;
-            animation-name: starScrollNear;
-            animation-duration: 10s;
-        }
-        @keyframes starScrollFar {
-            from { background-position: 0 0; }
-            to { background-position: 0 -151px; }
-        }
-        @keyframes starScrollMid {
-            from { background-position: 0 0; }
-            to { background-position: 0 -197px; }
-        }
-        @keyframes starScrollNear {
-            from { background-position: 0 0; }
-            to { background-position: 0 -263px; }
-        }
-
-        /* Small flying rocket, matching the desktop menu animation. */
-        .auth-rocket {
+        #authScene {
             position: absolute;
-            width: 40px;
-            height: 20px;
-            background: #696969;
-            z-index: 1;
-            pointer-events: none;
-            transform: rotate(-25deg);
-            animation: rocketFly 8.1s linear infinite;
-            animation-delay: var(--scene-delay, 0s);
-        }
-        .rocket-nose {
-            position: absolute;
-            left: 28px;
-            top: 2px;
-            width: 20px;
-            height: 16px;
-            background: #ff0000;
-            clip-path: polygon(0 0, 0 100%, 100% 50%);
-        }
-        .rocket-flame {
-            position: absolute;
-            left: -15px;
-            top: 3px;
-            width: 15px;
-            height: 14px;
-            background: #ffa500;
-            clip-path: polygon(100% 0, 100% 100%, 0 50%);
-        }
-        .rocket-window {
-            position: absolute;
-            left: 5px;
-            top: 5px;
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background: #87ceeb;
-        }
-        @keyframes rocketFly {
-            from { left: -70px; top: 610px; }
-            to { left: 1340px; top: 402px; }
-        }
-
-        .auth-card {
-            position: relative;
-            z-index: 2;
-            width: 480px;
-            max-width: 100%;
-            box-sizing: border-box;
-            padding: 0;
-            background: transparent;
-            border: 0;
-            box-shadow: none;
-            text-align: center;
-        }
-        .auth-title {
-            margin: 0 0 10px;
-            font-size: 52px;
-            line-height: 1.05;
-            font-weight: bold;
-            letter-spacing: 1px;
-            color: #fff;
-            text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
-        }
-        .auth-sub {
-            margin: 0 0 22px;
-            color: #87ceeb;
-            font-size: 18px;
-            line-height: 1.35;
-        }
-        .auth-tabs {
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            margin-bottom: 22px;
-            width: 100%;
-        }
-        .auth-tab {
-            width: 230px;
-            max-width: calc(50% - 10px);
-            height: 48px;
-            box-sizing: border-box;
-            border: 2px solid transparent;
-            border-radius: 0;
-            background: #00008b;
-            color: #d3d3d3;
-            font-family: inherit;
-            font-size: 20px;
-            cursor: pointer;
-            transition: background 0.12s ease;
-        }
-        .auth-tab:hover:not(:disabled) { background: #3296c8; color: #fff; }
-        .auth-tab.active {
-            background: #3296c8;
-            border-color: #fff;
-            color: #fff;
-        }
-        .auth-tab:focus-visible,
-        .auth-primary:focus-visible,
-        #logoutBtn:focus-visible {
-            outline: 2px solid #ffd166;
-            outline-offset: 2px;
-        }
-        .auth-tab:disabled { opacity: 0.55; cursor: default; }
-        .auth-tab.attention {
-            border-color: #ffd166;
-            color: #ffd166;
-            animation: authPulse 1.1s ease-in-out infinite;
-        }
-        @keyframes authPulse {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.0); }
-            50% { box-shadow: 0 0 0 5px rgba(255, 209, 102, 0.18); }
-        }
-
-        #authForm {
-            display: flex;
-            flex-direction: column;
-            align-items: stretch;
-            width: 400px;
-            max-width: 100%;
-            margin: 0 auto;
-            text-align: center;
-        }
-        #authForm label {
+            left: 0;
+            top: 0;
+            width: 1280px;
+            height: 720px;
             display: block;
-            margin: 0 0 8px;
-            color: #c8c8c8;
-            font-size: 20px;
-            line-height: 1.1;
         }
-        #authPassword + .auth-message,
-        #authForm input + label { margin-top: 18px; }
-        #authForm input {
-            width: 100%;
-            height: 54px;
-            box-sizing: border-box;
-            padding: 0 14px;
-            border: 2px solid #3296c8;
-            border-radius: 0;
-            background: #00008b;
-            color: #fff;
-            font-family: inherit;
-            font-size: 21px;
-            outline: none;
-        }
-        #authForm input::placeholder { color: #808080; opacity: 1; }
-        #authForm input:focus {
-            border-color: #50c8ff;
-            box-shadow: 0 0 0 1px #50c8ff;
-        }
-        #authForm input:disabled { opacity: 0.65; }
-        .auth-message {
-            min-height: 56px;
+        #authForm { position: static; margin: 0; padding: 0; pointer-events: none; }
+
+        /* Invisible real controls sit exactly over the canvas-drawn GUI widgets. */
+        #authOverlay .auth-control {
+            position: absolute;
             margin: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 17px;
-            line-height: 1.25;
-            text-align: center;
-        }
-        .auth-message.is-error { color: #ff6e6e; }
-        .auth-message.is-warn { color: #ffb95a; }
-        .auth-primary {
-            width: 100%;
-            height: 56px;
-            margin: 0;
+            padding: 0;
             border: 0;
             border-radius: 0;
-            background: #00008b;
-            color: #fff;
-            font-family: inherit;
-            font-size: 24px;
-            cursor: pointer;
-            transition: background 0.12s ease;
+            outline: none;
+            opacity: 0;
+            background: transparent;
+            color: transparent;
+            caret-color: transparent;
+            appearance: none;
+            -webkit-appearance: none;
+            box-sizing: border-box;
+            pointer-events: auto;
+            cursor: default;
+            font-family: monospace;
+            font-size: 16px;
         }
-        .auth-primary:hover:not(:disabled) { background: #3296c8; }
-        .auth-primary:disabled { opacity: 0.6; cursor: default; }
-        .auth-foot {
-            margin: 30px 0 0;
-            color: #808080;
-            font-size: 15px;
-            line-height: 1.65;
-        }
-        .auth-foot span { display: block; }
+        #authLoginTab { left: 400px; top: 176px; width: 230px; height: 48px; }
+        #authSwitch { left: 650px; top: 176px; width: 230px; height: 48px; }
+        #authUsername { left: 440px; top: 290px; width: 400px; height: 54px; }
+        #authPassword { left: 440px; top: 392px; width: 400px; height: 54px; }
+        #authSubmit { left: 440px; top: 500px; width: 400px; height: 56px; }
+        #authMuteBtn { left: 20px; top: 660px; width: 100px; height: 40px; }
+        #authOverlay .auth-control::selection { background: transparent; }
 
-        #authBackendBadge {
-            position: fixed;
-            top: 14px;
-            right: 16px;
-            z-index: 10002;
-            padding: 5px 10px;
-            border: 1px solid #4fd18b;
-            border-radius: 0;
-            background: rgba(20, 20, 40, 0.85);
-            color: #7df0b0;
-            font-size: 10px;
-            letter-spacing: 1px;
+        /* Text carriers for screen readers and JS state; the canvas draws them. */
+        .auth-sr, #authMessage {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            border: 0;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            clip-path: inset(50%);
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
         }
-        #authBackendBadge.is-test {
-            border-color: #ffb347;
-            color: #ffd27a;
-        }
+
+        #authBackendBadge { display: none !important; }
         #logoutBtn {
             position: fixed;
             top: 12px;
@@ -321,30 +119,16 @@
             padding: 8px 12px;
             border: 2px solid #3296c8;
             border-radius: 0;
-            background: #00008b;
+            background: rgb(0, 82, 172);
             color: #fff;
-            font-family: "Lucida Console", Consolas, monospace;
-            font-size: 12px;
+            font-family: monospace;
+            font-size: 16px;
+            line-height: 16px;
+            letter-spacing: 1px;
             cursor: pointer;
         }
         #logoutBtn:hover:not(:disabled) { background: #3296c8; color: #fff; }
         #logoutBtn:disabled { opacity: 0.6; cursor: default; }
-        @media (max-width: 520px) {
-            .auth-title { font-size: 36px; }
-            .auth-sub { font-size: 15px; }
-            .auth-tab { font-size: 16px; height: 44px; }
-            #authForm label { font-size: 18px; }
-            #authForm input { font-size: 18px; height: 50px; }
-            .auth-primary { font-size: 20px; height: 52px; }
-            .auth-foot { font-size: 13px; }
-        }
-        @media (max-height: 650px) {
-            .auth-title { font-size: 40px; margin-bottom: 6px; }
-            .auth-sub { margin-bottom: 14px; font-size: 16px; }
-            .auth-tabs { margin-bottom: 14px; }
-            .auth-message { min-height: 44px; }
-            .auth-foot { margin-top: 16px; }
-        }
     </style>
 </head>
 
@@ -355,40 +139,26 @@
 
 <!-- Login overlay: the game canvas cannot receive input until this is dismissed by logging in. -->
 <div id="authOverlay" aria-hidden="false">
-    <div class="auth-star-layer auth-stars-far" aria-hidden="true"></div>
-    <div class="auth-star-layer auth-stars-mid" aria-hidden="true"></div>
-    <div class="auth-star-layer auth-stars-near" aria-hidden="true"></div>
-    <div class="auth-rocket" aria-hidden="true">
-        <span class="rocket-flame"></span>
-        <span class="rocket-window"></span>
-        <span class="rocket-nose"></span>
-    </div>
-
-    <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-        <h1 id="authTitle" class="auth-title">Arcade Games</h1>
-        <p id="authSub" class="auth-sub">Log in before playing - no email needed, just username and password.</p>
-
-        <div class="auth-tabs" role="tablist" aria-label="Account mode">
-            <button id="authLoginTab" class="auth-tab active" type="button" role="tab" aria-selected="true">Log In</button>
-            <button id="authSwitch" class="auth-tab" type="button" role="tab" aria-selected="false">Create Account</button>
-        </div>
+    <div id="authStage">
+        <canvas id="authScene" width="1280" height="720" aria-hidden="true"></canvas>
 
         <form id="authForm" novalidate autocomplete="on">
-            <label for="authUsername">Username</label>
-            <input id="authUsername" name="username" type="text" maxlength="20"
+            <button id="authLoginTab" class="auth-control" type="button" role="tab" aria-selected="true">Log In</button>
+            <button id="authSwitch" class="auth-control" type="button" role="tab" aria-selected="false">Create Account</button>
+            <input id="authUsername" class="auth-control" name="username" type="text" maxlength="20"
                    autocomplete="username" autocapitalize="none" spellcheck="false"
                    placeholder="3-20 letters, numbers, _">
-            <label for="authPassword">Password</label>
-            <input id="authPassword" name="password" type="password" maxlength="32"
-                   autocomplete="current-password" placeholder="Your password">
-            <div id="authMessage" class="auth-message" role="alert" aria-live="polite"></div>
-            <button id="authSubmit" class="auth-primary" type="submit">Log In</button>
+            <input id="authPassword" class="auth-control" name="password" type="password" maxlength="32"
+                   autocomplete="current-password" placeholder="At least 4 characters">
+            <button id="authSubmit" class="auth-control" type="submit">Log In</button>
+            <button id="authMuteBtn" class="auth-control" type="button">MUTE</button>
         </form>
 
-        <p class="auth-foot">
-            <span>Tab = switch field &nbsp; Enter = submit</span>
-            <span id="authHintMode">Games use your login name automatically.</span>
-        </p>
+        <h1 id="authTitle" class="auth-sr">Arcade Games</h1>
+        <p id="authSub" class="auth-sr">Log in before playing - no email needed, just username and password.</p>
+        <div id="authMessage" role="alert" aria-live="polite"></div>
+        <div id="authHintKeys" class="auth-sr">Tab = switch field   Enter = submit</div>
+        <div id="authHintMode" class="auth-sr">Local test mode - accounts stay in this browser. Games use your login name automatically.</div>
     </div>
     <div id="authBackendBadge" hidden></div>
 </div>
@@ -398,6 +168,488 @@
     var canvas = document.getElementById('canvas');
     var nameInput = document.getElementById('nameInput');
     var Module = { canvas: canvas };
+
+    // ----- Fit the exact 1280x720 GUI login stage into the browser viewport -----
+    var authStage = document.getElementById('authStage');
+    function fitAuthStage() {
+        var scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+        authStage.style.setProperty('--stage-scale', String(Math.max(0.1, scale)));
+    }
+    fitAuthStage();
+    window.addEventListener('resize', fitAuthStage);
+
+    // ----- Exact desktop login screen renderer (raylib default bitmap font + formulas) -----
+    (function () {
+        var sceneCanvas = document.getElementById('authScene');
+        var ctx = sceneCanvas.getContext('2d');
+
+        // Raylib's built-in 128x128 bitmap font atlas (rtext.c defaultFontData + charsWidth).
+        var FONT_WORDS_B64 = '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';
+        var FONT_WIDTHS = [3,1,4,6,5,7,6,2,3,3,5,5,2,4,1,7,5,2,5,5,5,5,5,5,5,5,1,1,3,4,3,6,7,6,6,6,6,6,6,6,6,3,5,6,5,7,6,6,6,6,6,6,7,6,7,7,6,6,6,2,7,2,3,5,2,5,5,5,5,5,4,5,5,1,2,5,2,5,5,5,5,5,5,5,4,5,5,5,5,5,5,3,1,3,4,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,5,5,7,1,5,3,7,3,5,4,1,7,4,3,5,3,3,2,5,6,1,2,2,3,5,6,6,6,6,6,6,6,6,6,6,7,6,6,6,6,6,3,3,3,3,7,6,6,6,6,6,6,5,6,6,6,6,6,6,4,6,5,5,5,5,5,5,9,5,5,5,5,5,2,2,3,3,5,5,5,5,5,5,5,5,5,5,5,5,5,5,3,5];
+        var SCENE_KEY = 'arcadeLoginSceneV1';
+        var STAR_COUNT = 80;
+        var GLYPH_H = 10;
+        var CHAR_DIVISOR = 1;
+
+        var words = new Uint32Array(512);
+        (function () {
+            var raw = atob(FONT_WORDS_B64);
+            for (var i = 0; i < 512; i++) {
+                words[i] = (raw.charCodeAt(i * 4) |
+                            (raw.charCodeAt(i * 4 + 1) << 8) |
+                            (raw.charCodeAt(i * 4 + 2) << 16) |
+                            (raw.charCodeAt(i * 4 + 3) << 24)) >>> 0;
+            }
+        })();
+
+        // Reconstruct the 128x128 bitmap exactly like LoadFontDefault().
+        var atlasPixels = new Uint8Array(128 * 128);
+        (function () {
+            for (var p = 0, counter = 0; p < 128 * 128; p += 32, counter++) {
+                var word = words[counter];
+                for (var bit = 31; bit >= 0; bit--) {
+                    if ((word >>> bit) & 1) atlasPixels[p + bit] = 1;
+                }
+            }
+        })();
+
+        // Reconstruct glyph source rectangles exactly like LoadFontDefault().
+        var recs = [];
+        (function () {
+            var currentLine = 0;
+            var currentPosX = CHAR_DIVISOR;
+            var testPosX = CHAR_DIVISOR;
+            for (var i = 0; i < 224; i++) {
+                var rec = {
+                    x: currentPosX,
+                    y: 1 + currentLine * (GLYPH_H + 1),
+                    w: FONT_WIDTHS[i],
+                    h: GLYPH_H
+                };
+                testPosX += rec.w + CHAR_DIVISOR;
+                if (testPosX >= 128) {
+                    currentLine++;
+                    currentPosX = 2 * CHAR_DIVISOR + FONT_WIDTHS[i];
+                    testPosX = currentPosX;
+                    rec.x = CHAR_DIVISOR;
+                    rec.y = 1 + currentLine * (GLYPH_H + 1);
+                } else {
+                    currentPosX = testPosX;
+                }
+                recs.push(rec);
+            }
+        })();
+
+        var WHITE = [255, 255, 255, 255];
+        var LIGHTGRAY = [200, 200, 200, 255];
+        var GRAY = [130, 130, 130, 255];
+        var SKYBLUE = [102, 191, 255, 255];
+        var DARKGRAY = [80, 80, 80, 255];
+        var RED = [230, 41, 55, 255];
+        var GREEN = [0, 228, 48, 255];
+        var ORANGE = [255, 161, 0, 255];
+        var DARKBLUE = [0, 82, 172, 255];
+        var HOVERBLUE = [50, 150, 200, 255];
+        var INPUTBG = [0, 0, 139, 255];
+        var BORDER = [50, 150, 200, 255];
+        var BORDER_HOVER = [70, 160, 220, 255];
+        var BORDER_FOCUS = [80, 200, 255, 255];
+        var MSG_ERROR = [255, 110, 110, 255];
+        var MSG_WARN = [255, 185, 90, 255];
+
+        function rgb(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+
+        var atlasCache = {};
+        function colorAtlas(color) {
+            var key = color[0] + ',' + color[1] + ',' + color[2];
+            if (atlasCache[key]) return atlasCache[key];
+            var c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            var g = c.getContext('2d');
+            var img = g.createImageData(128, 128);
+            for (var p = 0; p < 128 * 128; p++) {
+                if (!atlasPixels[p]) continue;
+                img.data[p * 4] = color[0];
+                img.data[p * 4 + 1] = color[1];
+                img.data[p * 4 + 2] = color[2];
+                img.data[p * 4 + 3] = color[3] === undefined ? 255 : color[3];
+            }
+            g.putImageData(img, 0, 0);
+            atlasCache[key] = c;
+            return c;
+        }
+
+        // Matches raylib MeasureText() / MeasureTextEx() for the default font.
+        function measureText(text, fontSize) {
+            text = String(text == null ? '' : text);
+            if (fontSize < 10) fontSize = 10;
+            var spacing = Math.trunc(fontSize / 10);
+            var scale = fontSize / 10;
+            var width = 0;
+            for (var i = 0; i < text.length; i++) {
+                var cp = text.charCodeAt(i);
+                var idx = (cp >= 32 && cp <= 255) ? cp - 32 : 0;
+                width += recs[idx].w;
+            }
+            if (text.length === 0) return 0;
+            return Math.trunc(width * scale + (text.length - 1) * spacing);
+        }
+
+        // Matches raylib DrawText() (default bitmap font, nearest-neighbor scaling).
+        function drawText(text, x, y, fontSize, color) {
+            text = String(text == null ? '' : text);
+            if (text.length === 0) return;
+            if (fontSize < 10) fontSize = 10;
+            var spacing = Math.trunc(fontSize / 10);
+            var scale = fontSize / 10;
+            var atlas = colorAtlas(color);
+            var offX = 0;
+            ctx.imageSmoothingEnabled = false;
+            for (var i = 0; i < text.length; i++) {
+                var cp = text.charCodeAt(i);
+                var idx = (cp >= 32 && cp <= 255) ? cp - 32 : 0;
+                var rec = recs[idx];
+                if (cp !== 32 && cp !== 9 && cp !== 10) {
+                    ctx.drawImage(atlas, rec.x, rec.y, rec.w, rec.h,
+                                  x + offX, y, rec.w * scale, rec.h * scale);
+                }
+                offX += rec.w * scale + spacing;
+            }
+        }
+
+        function drawCenteredText(text, y, fontSize, color) {
+            var w = measureText(text, fontSize);
+            drawText(text, Math.trunc((1280 - w) / 2), y, fontSize, color);
+        }
+
+        // Matches raylib DrawRectangleLinesEx() (lines drawn inside the rectangle).
+        function drawRectLines(rec, thick, color) {
+            ctx.fillStyle = rgb(color);
+            ctx.fillRect(rec.x, rec.y, rec.w, thick);
+            ctx.fillRect(rec.x, rec.y - thick + rec.h, rec.w, thick);
+            ctx.fillRect(rec.x, rec.y + thick, thick, rec.h - thick * 2);
+            ctx.fillRect(rec.x - thick + rec.w, rec.y + thick, thick, rec.h - thick * 2);
+        }
+
+        function inRect(x, y, rx, ry, rw, rh) {
+            return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+        }
+
+        // ----- Animated background (menu_ui::Update/DrawAnimatedMenuBackground) -----
+        var stars = [];
+        var rocketX = -60;
+        var rocketY = 600;
+        var rocketSpeed = 3;
+        var running = false;
+        var lastTime = 0;
+
+        function initScene() {
+            stars = [];
+            for (var i = 0; i < STAR_COUNT; i++) {
+                stars.push({
+                    x: Math.random() * 1280,
+                    y: Math.random() * 720,
+                    speed: 0.5 + Math.floor(Math.random() * 20) / 10,
+                    size: 1 + Math.floor(Math.random() * 3)
+                });
+            }
+            rocketX = -60;
+            rocketY = 600;
+        }
+
+        function restoreScene() {
+            try {
+                var saved = JSON.parse(sessionStorage.getItem(SCENE_KEY) || 'null');
+                if (saved && Array.isArray(saved.stars) && saved.stars.length === STAR_COUNT &&
+                    isFinite(saved.rocketX) && isFinite(saved.rocketY)) {
+                    stars = saved.stars;
+                    rocketX = saved.rocketX;
+                    rocketY = saved.rocketY;
+                    return true;
+                }
+            } catch (_) {}
+            return false;
+        }
+
+        function saveScene() {
+            try {
+                sessionStorage.setItem(SCENE_KEY, JSON.stringify({
+                    stars: stars,
+                    rocketX: rocketX,
+                    rocketY: rocketY
+                }));
+            } catch (_) {}
+        }
+
+        function updateScene(dt) {
+            var frames = Math.max(0, Math.min(dt * 60, 3));
+            for (var i = 0; i < STAR_COUNT; i++) {
+                var star = stars[i];
+                star.y -= star.speed * frames;
+                if (star.y < 0) {
+                    star.y = 720;
+                    star.x = Math.random() * 1280;
+                }
+            }
+            rocketX += rocketSpeed * frames;
+            rocketY -= rocketSpeed * 0.4 * frames;
+            if (rocketX > 1400) {
+                rocketX = -60;
+                rocketY = 600;
+            }
+        }
+
+        function drawBackground() {
+            ctx.fillStyle = rgb([20, 20, 40]);
+            ctx.fillRect(0, 0, 1280, 720);
+
+            ctx.fillStyle = 'rgba(255,255,255,' + (180 / 255) + ')';
+            for (var i = 0; i < STAR_COUNT; i++) {
+                var star = stars[i];
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Rocket body: DrawRectanglePro({x, y, 40, 20}, {20, 10}, -25deg, DARKGRAY)
+            ctx.save();
+            ctx.translate(rocketX + 20, rocketY + 10);
+            ctx.rotate(-25 * Math.PI / 180);
+            ctx.fillStyle = rgb(DARKGRAY);
+            ctx.fillRect(-20, -10, 40, 20);
+            ctx.restore();
+
+            ctx.fillStyle = rgb(RED);
+            ctx.beginPath();
+            ctx.moveTo(rocketX + 28, rocketY - 8);
+            ctx.lineTo(rocketX + 28, rocketY + 8);
+            ctx.lineTo(rocketX + 48, rocketY);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = rgb(ORANGE);
+            ctx.beginPath();
+            ctx.moveTo(rocketX - 10, rocketY - 5);
+            ctx.lineTo(rocketX - 10, rocketY + 5);
+            ctx.lineTo(rocketX - 25, rocketY);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = rgb(SKYBLUE);
+            ctx.beginPath();
+            ctx.arc(rocketX + 10, rocketY, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // ----- Login widgets (auth/login_screen.cpp) -----
+        var overlay = document.getElementById('authOverlay');
+        var subtitleEl = document.getElementById('authSub');
+        var messageEl = document.getElementById('authMessage');
+        var hintKeysEl = document.getElementById('authHintKeys');
+        var hintModeEl = document.getElementById('authHintMode');
+        var loginTabBtn = document.getElementById('authLoginTab');
+        var switchBtn = document.getElementById('authSwitch');
+        var usernameInput = document.getElementById('authUsername');
+        var passwordInput = document.getElementById('authPassword');
+        var submitBtn = document.getElementById('authSubmit');
+        var muteBtn = document.getElementById('authMuteBtn');
+
+        var mouseX = -1;
+        var mouseY = -1;
+        var lastField = 'username';
+        var muted = false;
+        var pendingMute = null;
+
+        function trackMouse(event) {
+            var r = authStage.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) return;
+            mouseX = (event.clientX - r.left) * (1280 / r.width);
+            mouseY = (event.clientY - r.top) * (720 / r.height);
+        }
+        window.addEventListener('mousemove', trackMouse, true);
+        window.addEventListener('mouseleave', function () { mouseX = -1; mouseY = -1; });
+
+        usernameInput.addEventListener('focus', function () { lastField = 'username'; });
+        passwordInput.addEventListener('focus', function () { lastField = 'password'; });
+
+        function drawInputBox(rect, value, focused, masked, placeholder) {
+            var hovered = inRect(mouseX, mouseY, rect.x, rect.y, rect.w, rect.h);
+            var border = focused ? BORDER_FOCUS : (hovered ? BORDER_HOVER : BORDER);
+            ctx.fillStyle = rgb(INPUTBG);
+            ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+            drawRectLines(rect, focused ? 3 : 2, border);
+
+            var shown;
+            if (value.length === 0) shown = placeholder;
+            else if (masked) shown = new Array(value.length + 1).join('*');
+            else shown = value;
+
+            var textX = rect.x + 14;
+            var textY = rect.y + 15;
+            drawText(shown, textX, textY, 24, value.length === 0 ? GRAY : WHITE);
+
+            if (focused && (performance.now() / 1000) % 1 < 0.5) {
+                var cursorX = value.length === 0
+                    ? textX
+                    : textX + measureText(shown, 24) + 2;
+                ctx.fillStyle = rgb(WHITE);
+                ctx.fillRect(cursorX, textY, 2, 24);
+            }
+        }
+
+        function drawTabButton(rect, label, active, hovered) {
+            var fill = hovered
+                ? { x: rect.x - 2, y: rect.y - 2, w: rect.w + 4, h: rect.h + 4 }
+                : rect;
+            var color = (active || hovered) ? HOVERBLUE : DARKBLUE;
+            ctx.fillStyle = rgb(color);
+            ctx.fillRect(fill.x, fill.y, fill.w, fill.h);
+            if (active) drawRectLines(fill, 2, WHITE);
+
+            var labelW = measureText(label, 22);
+            drawText(label,
+                     Math.trunc(fill.x + (fill.w - labelW) / 2),
+                     Math.trunc(fill.y + (fill.h - 22) / 2),
+                     22,
+                     active ? WHITE : LIGHTGRAY);
+        }
+
+        function drawMenuButton(rect, label, fontSize, textColor) {
+            var hovered = inRect(mouseX, mouseY, rect.x, rect.y, rect.w, rect.h);
+            var fill = hovered
+                ? { x: rect.x - 2, y: rect.y - 2, w: rect.w + 4, h: rect.h + 4 }
+                : rect;
+            ctx.fillStyle = rgb(hovered ? HOVERBLUE : DARKBLUE);
+            ctx.fillRect(fill.x, fill.y, fill.w, fill.h);
+
+            var labelW = measureText(label, fontSize);
+            drawText(label,
+                     Math.trunc(fill.x + (fill.w - labelW) / 2),
+                     Math.trunc(fill.y + (fill.h - fontSize) / 2),
+                     fontSize,
+                     textColor);
+        }
+
+        function drawLoginScreen() {
+            drawBackground();
+
+            drawCenteredText('Arcade Games', 68, 48, WHITE);
+            drawCenteredText(subtitleEl.textContent || '', 132, 19, SKYBLUE);
+
+            var signup = switchBtn.classList.contains('active');
+            var loginTab = { x: 400, y: 176, w: 230, h: 48 };
+            var signupTab = { x: 650, y: 176, w: 230, h: 48 };
+            drawTabButton(loginTab, 'Log In', !signup,
+                          inRect(mouseX, mouseY, loginTab.x, loginTab.y, loginTab.w, loginTab.h));
+            drawTabButton(signupTab, 'Create Account', signup,
+                          inRect(mouseX, mouseY, signupTab.x, signupTab.y, signupTab.w, signupTab.h));
+
+            drawCenteredText('Username', 258, 22, LIGHTGRAY);
+            drawInputBox({ x: 440, y: 290, w: 400, h: 54 }, usernameInput.value,
+                         lastField === 'username', false, '3-20 letters, numbers, _');
+
+            drawCenteredText('Password', 360, 22, LIGHTGRAY);
+            drawInputBox({ x: 440, y: 392, w: 400, h: 54 }, passwordInput.value,
+                         lastField === 'password', true,
+                         signup ? 'At least 6 characters' : 'At least 4 characters');
+
+            var submitLabel = submitBtn.textContent || (signup ? 'Create Account' : 'Log In');
+            drawMenuButton({ x: 440, y: 500, w: 400, h: 56 }, submitLabel, 26, WHITE);
+
+            var msg = messageEl.textContent || '';
+            if (msg) {
+                var tone = messageEl.classList.contains('is-warn') ? MSG_WARN : MSG_ERROR;
+                drawCenteredText(msg, 458, 19, tone);
+            }
+
+            drawMenuButton({ x: 20, y: 660, w: 100, h: 40 },
+                           muted ? 'SOUND' : 'MUTE', 20, muted ? GREEN : RED);
+
+            drawCenteredText(hintKeysEl.textContent || '', 610, 18, GRAY);
+            drawCenteredText(hintModeEl.textContent || '', 638, 18, GRAY);
+        }
+
+        function frame(now) {
+            if (!running) return;
+            var dt = (now - lastTime) / 1000;
+            lastTime = now;
+            if (dt > 0) updateScene(dt);
+            drawLoginScreen();
+            window.requestAnimationFrame(frame);
+        }
+
+        var runtimeReady = false;
+
+        function cppReady() {
+            return runtimeReady && window.Module && typeof Module.ccall === 'function' &&
+                   typeof Module._ArcadeToggleMute === 'function';
+        }
+
+        function applyMuteToGame() {
+            pendingMute = null;
+            if (!cppReady()) {
+                pendingMute = muted;
+                return;
+            }
+            try {
+                var current = !!Module.ccall('ArcadeIsMuted', 'number', [], []);
+                if (current !== muted) Module.ccall('ArcadeToggleMute', null, [], []);
+            } catch (_) {
+                pendingMute = muted;
+            }
+        }
+
+        function flushPendingMute() {
+            if (pendingMute === null) return;
+            var want = pendingMute;
+            pendingMute = null;
+            if (!cppReady()) {
+                pendingMute = want;
+                return;
+            }
+            try {
+                var current = !!Module.ccall('ArcadeIsMuted', 'number', [], []);
+                if (current !== want) Module.ccall('ArcadeToggleMute', null, [], []);
+            } catch (_) {
+                pendingMute = want;
+            }
+        }
+
+        muteBtn.addEventListener('click', function () {
+            muted = !muted;
+            muteBtn.textContent = muted ? 'SOUND' : 'MUTE';
+            muteBtn.classList.toggle('is-muted', muted);
+            window.arcadeMuted = muted;
+            applyMuteToGame();
+            drawLoginScreen();
+        });
+
+        Module.onRuntimeInitialized = function () {
+            runtimeReady = true;
+            setTimeout(flushPendingMute, 0);
+        };
+
+        if (!restoreScene()) initScene();
+        drawLoginScreen();
+
+        window.arcadeLoginScene = {
+            show: function () {
+                if (running) return;
+                running = true;
+                lastTime = performance.now();
+                drawLoginScreen();
+                window.requestAnimationFrame(frame);
+            },
+            hide: function () {
+                running = false;
+                saveScene();
+            },
+            save: saveScene
+        };
+        window.arcadeLoginScene.show();
+        window.addEventListener('beforeunload', saveScene);
+    })();
 
     function clickCanvas() {
         canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
@@ -427,7 +679,9 @@
             return;
         }
         var blocked = ['Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-        if (blocked.indexOf(event.code) !== -1) event.preventDefault();
+        if (blocked.indexOf(event.code) !== -1 && !document.body.classList.contains('auth-locked')) {
+            event.preventDefault();
+        }
     });
 
     // Name entry bridge (C++ calls these via EM_ASM)
