@@ -23,10 +23,10 @@ The web build opens a **Log In** screen that is a pixel-exact copy of the deskto
 The web login uses one Firebase project: **Firebase Authentication** for username/password accounts and **Cloud Firestore** for profiles + the global leaderboard.
 
 1. In the Firebase console create **one project** (Spark/free plan, no card needed) and add a **Web app**.
-2. Copy the Web app config into `firebase-config.js`, replacing every `REPLACE_WITH_...` value.
+2. Copy the Web app config into `web/firebase-config.js`, replacing every `REPLACE_WITH_...` value.
 3. **Authentication -> Sign-in method**: enable **Email/Password** only. Do not enable email verification.
 4. **Firestore Database**: create the default database in production mode.
-5. Publish the security rules from `firestore.rules` (paste them in **Firestore -> Rules**, or edit `.firebaserc` and run `firebase deploy --only firestore:rules`).
+5. Publish the security rules from `firebase/firestore.rules` (paste them in **Firestore -> Rules**, or edit `firebase/.firebaserc`, then run `firebase deploy --only firestore:rules` from the `firebase/` folder).
 6. Rebuild or reload the web page. The login screen switches from local test mode to **Firebase mode** (the footer hint updates; the mode badge stays hidden to keep the login screen identical to the desktop GUI).
 7. Hidden admin account: on first load with no signed-in session, the page checks that the built-in admin account exists and creates it automatically if missing. If that auto-creation fails (for example Email/Password was not enabled yet, or the account already exists with a different password), create it manually in **Firebase Console -> Authentication -> Users -> Add user** (the built-in admin credentials are kept out of the UI and docs).
 
@@ -49,7 +49,7 @@ leaderboards/{gameKey}/entries/{uid}
 
 ### Local test mode (no Firebase needed)
 
-While `firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The footer hint says **"Local test mode - accounts stay in this browser. Games use your login name automatically."** (the mode badge stays hidden). The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
+While `web/firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The footer hint says **"Local test mode - accounts stay in this browser. Games use your login name automatically."** (the mode badge stays hidden). The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
 
 ### Global leaderboard API
 
@@ -167,32 +167,40 @@ Destroyed aliens can drop timed power-ups: **2X** damage, **2B** double shot, or
 
 ## Project Structure
 
-```
-ArcadeGamesByKamolia/
-├── main.cpp                  # Entry point — main menu and game launcher
-├── CMakeLists.txt            # Build configuration
-├── assets/
-│   ├── Pictures/             # Game images (Connect 4, XO)
-│   ├── space_invaders/       # Space Invaders sprites and retro font
-│   └── sounds/               # Sound effects and music
-├── xo/                       # Tic-Tac-Toe game logic and menus
-├── connect 4/                # Connect 4 game logic and menus
-├── snake_game/
-│   ├── snake/                # Snake entity and constants
-│   └── main_game/            # Snake game loop and menus
-├── pong/
-│   ├── pong game/            # Pong game logic and ball physics
-│   └── menus/                # Pong menus
-├── tetris/                   # Tetris game logic, menus and high scores
-├── space_invaders/           # Space Invaders gameplay, menus and high scores
-├── player stuff/             # Shared player class and input validation
+```text
+ArcadeGames/
+|-- index.html, index.js, index.wasm, index.data  # Built GitHub Pages bundle (root)
+|-- assets/                  # Sprites, fonts, music and sound effects
+|-- src/                     # C++ game source code
+|   |-- main.cpp             # Entry point - main menu and game launcher
+|   |-- connect4/            # Connect 4 logic, menus and AI
+|   |-- player/              # Shared player class and input validation
+|   |-- pong/                # Pong game logic, physics and menus
+|   |-- snake/               # Snake entity, constants, game loop and menus
+|   |-- space_invaders/      # Space Invaders gameplay, menus and high scores
+|   |-- tetris/              # Tetris logic, menus and high scores
+|   |-- ui/                  # Shared menu/button drawing helpers
+|   `-- xo/                  # Tic-Tac-Toe logic and menus
+|-- web/                     # Browser shell and login/account frontend
+|   |-- shell.html           # HTML shell loaded by Emscripten
+|   |-- arcade-auth.js       # Login overlay, Firebase/local auth and leaderboard API
+|   `-- firebase-config.js   # Firebase web config placeholders
+|-- firebase/                # Firebase project config and Firestore rules
+|   |-- .firebaserc
+|   |-- firebase.json
+|   `-- firestore.rules
+|-- scripts/
+|   `-- build_web.bat        # Emscripten WebAssembly build script
+|-- CMakeLists.txt           # Native CMake build configuration
+`-- README.md
 ```
 
 ## Scripts & Build Targets
 
 | Command | Description |
 |---------|-------------|
-| `cmake --build <build-dir> --target ArcadeGames` | Build the executable |
+| `cmake --build <build-dir> --target ArcadeGames` | Build the native executable |
+| `scripts\build_web.bat` | Build the WebAssembly bundle into the project root |
 
 A post-build step copies `assets/` into the build directory automatically.
 

@@ -3,36 +3,36 @@ project(ArcadeGames)
 set(CMAKE_CXX_STANDARD 14)
 set(RAYLIB_DIR "D:/raylib-6.0_win64_mingw-w64")
 
-include_directories(.)
+include_directories(src)
 include_directories(${RAYLIB_DIR}/include)
 link_directories(${RAYLIB_DIR}/lib)
 
 add_executable(ArcadeGames
-        main.cpp
-        xo/xo.cpp         xo/xo.h
-        xo/menuXo.cpp     xo/menuXo.h
-        "connect 4/connect4.cpp"   "connect 4/connect4.h"
-        "connect 4/menuC4.cpp"     "connect 4/menuC4.h"
-        "player stuff/player.cpp"       "player stuff/player.h"
-        "player stuff/valid_input.cpp"  "player stuff/valid_input.h"
-        "snake_game/snake/snake.cpp"    "snake_game/snake/snake.h"
-        snake_game/snake/constants.h
-        "snake_game/main_game/snake_game.cpp" "snake_game/main_game/snake_game.h"
-        "snake_game/main_game/menu_snake.cpp" "snake_game/main_game/menu_snake.h"
-        "pong/pong game/ball.cpp" "pong/pong game/ball.h"
-        "pong/pong game/pong.cpp" "pong/pong game/pong.h"
-        pong/menus/menu_pong.h
-        pong/menus/menu_pong.cpp
-        tetris/block.cpp      tetris/block.h
-        tetris/blocks.cpp     tetris/blocks.h
-        tetris/colors.cpp     tetris/colors.h
-        tetris/game.cpp       tetris/game.h
-        tetris/grid.cpp       tetris/grid.h
-        tetris/position.cpp   tetris/position.h
-        tetris/tetris_game.cpp tetris/tetris_game.h
-        space_invaders/space_invaders.h
-        space_invaders/game.cpp
-        space_invaders/menu.cpp
+        src/main.cpp
+        src/xo/xo.cpp                     src/xo/xo.h
+        src/xo/menuXo.cpp                 src/xo/menuXo.h
+        src/connect4/connect4.cpp         src/connect4/connect4.h
+        src/connect4/menuC4.cpp           src/connect4/menuC4.h
+        src/player/player.cpp             src/player/player.h
+        src/player/valid_input.cpp        src/player/valid_input.h
+        src/snake/snake.cpp               src/snake/snake.h
+        src/snake/constants.h
+        src/snake/snake_game.cpp          src/snake/snake_game.h
+        src/snake/menu_snake.cpp          src/snake/menu_snake.h
+        src/pong/ball.cpp                 src/pong/ball.h
+        src/pong/pong.cpp                 src/pong/pong.h
+        src/pong/menu_pong.h
+        src/pong/menu_pong.cpp
+        src/tetris/block.cpp              src/tetris/block.h
+        src/tetris/blocks.cpp             src/tetris/blocks.h
+        src/tetris/colors.cpp             src/tetris/colors.h
+        src/tetris/game.cpp               src/tetris/game.h
+        src/tetris/grid.cpp               src/tetris/grid.h
+        src/tetris/position.cpp           src/tetris/position.h
+        src/tetris/tetris_game.cpp        src/tetris/tetris_game.h
+        src/space_invaders/space_invaders.h
+        src/space_invaders/game.cpp
+        src/space_invaders/menu.cpp
 )
 
 target_link_libraries(ArcadeGames raylib winmm gdi32 opengl32)

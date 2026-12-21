@@ -1,0 +1,6 @@
+# Local build output and IDE files
+build/
+cmake-build-*/
+.idea/
+*.exe
+users.txt
