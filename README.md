@@ -49,7 +49,7 @@ leaderboards/{gameKey}/entries/{uid}
 
 ### Local test mode (no Firebase needed)
 
-While `firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The login card clearly shows **LOCAL TEST MODE - no Firebase connected yet**. The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
+While `firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The footer hint says **"Local test mode - accounts stay in this browser. Games use your login name automatically."** (the mode badge stays hidden). The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
 
 ### Global leaderboard API
 
@@ -66,7 +66,7 @@ await arcadeLeaderboard.submitScore("space_invaders_coop", 18000, 4, "Pilot1 & P
 const top = await arcadeLeaderboard.getTop("space_invaders_solo", 50);
 ```
 
-### Running the Firebase test branch locally
+### Running the web build locally
 
 ```powershell
 cd D:\ArcadeGames-web
@@ -74,7 +74,7 @@ python -m http.server 8000
 # open http://localhost:8000/
 ```
 
-This branch is `firebase-test` and is intentionally not pushed/merged into `web` yet.
+This is the `web` branch build.
 
 ## Games
 
