@@ -51,9 +51,19 @@ leaderboards/{gameKey}/entries/{uid}
 
 While `web/firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The footer hint says **"Local test mode - accounts stay in this browser. Games use your login name automatically."** (the mode badge stays hidden). The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
 
-### Global leaderboard API
+### Leaderboards
 
-The web page exposes JavaScript helpers for game-over screens (call from C++ with `EM_ASM` on `PLATFORM_WEB`, or from DOM code):
+Web games save each player's best score automatically when a run ends (game over / level complete): players do not need to enter a name, and playing again with the same account updates that player's existing entry instead of adding a duplicate. Scores survive page reloads - in `localStorage` while local test mode is active, and in Firestore once Firebase is configured.
+
+| Board key | Game / mode |
+|-----------|-------------|
+| `snake_default` | Snake - Free for all mode |
+| `snake_levels` | Snake - Level based mode |
+| `tetris` | Tetris |
+| `space_invaders_solo` | Space Invaders - Solo |
+| `space_invaders_coop` | Space Invaders - Co-op (stored as `LoginName & Player 2`; shown in the combined Space Invaders panel) |
+
+Games read the saved top scores through `arcadeLeaderboard` (see `src/web_leaderboard.h` for the C++ bridge). The same helpers are also available to DOM code:
 
 ```js
 // Signed-in account; saves only if this score is the player's new best.
@@ -64,7 +74,13 @@ await arcadeLeaderboard.submitScore("space_invaders_coop", 18000, 4, "Pilot1 & P
 
 // Top scores, highest first.
 const top = await arcadeLeaderboard.getTop("space_invaders_solo", 50);
+
+// Cached boards synced with the C++ game screens.
+arcadeLeaderboard.getCached("tetris");
+arcadeLeaderboard.refresh("tetris");
 ```
+
+The native desktop build keeps its high-score tables in memory for the current run.
 
 ### Running the web build locally
 
@@ -82,10 +98,10 @@ This is the `web` branch build.
 |------|-------|
 | **Tic-Tac-Toe (XO)** | PvP, AI (easy / hard) |
 | **Connect 4** | PvP, AI (easy / hard) |
-| **Snake** | Classic, Timed |
+| **Snake** | Classic / Free for all, Level based; high scores saved on the web build |
 | **Pong** | PvP, vs AI |
-| **Tetris** | Single player, in-memory high scores |
-| **Space Invaders** | Solo and local 2-player Co-op, 5-level campaign with a boss, random power-ups and in-memory high scores |
+| **Tetris** | Single player; high scores saved on the web build |
+| **Space Invaders** | Solo and local 2-player Co-op, 5-level campaign with a boss, random power-ups; high scores saved on the web build |
 
 ### Space Invaders
 

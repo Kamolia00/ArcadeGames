@@ -1,5 +1,6 @@
 #include "space_invaders/space_invaders.h"
 #include "ui/button_helpers.h"
+#include "web_leaderboard.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +22,19 @@ namespace si
     namespace
     {
         std::map<std::string, int> spaceLeaderboard;
+
+        // Both solo and co-op boards are shown in one combined panel.
+        void RefreshSpaceLeaderboards()
+        {
+            web_lb::Refresh("space_invaders_solo");
+            web_lb::Refresh("space_invaders_coop");
+        }
+
+        void MergeSpaceLeaderboards()
+        {
+            web_lb::Merge("space_invaders_solo", spaceLeaderboard);
+            web_lb::Merge("space_invaders_coop", spaceLeaderboard);
+        }
 
         enum class PostMode
         {
@@ -471,6 +485,8 @@ void playSpaceInvaders()
 
     while (!WindowShouldClose() && !exitToMenu)
     {
+        RefreshSpaceLeaderboards();
+        MergeSpaceLeaderboards();
         int mode = ShowModeScreen();
         if (mode == 0)
             break;
@@ -515,10 +531,14 @@ void playSpaceInvaders()
             int startingHigh = LeaderboardBest();
             LevelOutcome outcome = game.runLevel(level, score, startingHigh, startingLives, freshStart);
             freshStart = false;
-            bool newHigh = UpdateLeaderboard(teamName, score);
 
             if (outcome == LevelOutcome::ExitToMenu)
                 break;
+
+            bool newHigh = UpdateLeaderboard(teamName, score);
+            web_lb::Submit(coop ? "space_invaders_coop" : "space_invaders_solo",
+                           score, level, teamName);
+            MergeSpaceLeaderboards();
 
             // Hidden level: lives do not reset, and dying allows up to two
             // respawns with a single life.

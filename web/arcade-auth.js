@@ -157,7 +157,8 @@ function createLocalTestBackend() {
 
     async getTop(gameKey, max = 50) {
       const board = loadBoards()[gameKey] || {};
-      return Object.values(board)
+      return Object.entries(board)
+        .map(([owner, entry]) => ({ uid: owner, ...entry }))
         .sort((a, b) => b.score - a.score)
         .slice(0, max);
     }
@@ -350,6 +351,88 @@ let currentUser = null;
 let mode = "login"; // "login" or "signup"
 let busy = true;
 
+// ---------------------------------------------------------------------------
+// Leaderboard cache shared with the C++ game via EM_ASM.
+// Scores are kept as one best entry per account on each board and survive
+// reloads through the active backend (localStorage or Firestore).
+// ---------------------------------------------------------------------------
+const LEADERBOARD_KEYS = [
+  "snake_default",
+  "snake_levels",
+  "tetris",
+  "space_invaders_solo",
+  "space_invaders_coop"
+];
+const leaderboardCache = Object.create(null);
+const leaderboardVersions = Object.create(null);
+
+function currentLeaderboardOwnerKey(user) {
+  if (!user) return null;
+  if (backend && backend.kind === "firebase") return user.uid || null;
+  return normalizeUsername(user.username);
+}
+
+function cleanLeaderboardEntries(entries) {
+  return (Array.isArray(entries) ? entries : [])
+    .map((entry) => ({
+      uid: entry && entry.uid ? String(entry.uid) : "",
+      username: String((entry && entry.username) || ""),
+      score: Math.max(0, Math.floor(Number(entry && entry.score) || 0)),
+      level: Math.max(0, Math.floor(Number(entry && entry.level) || 0)),
+      updatedAt: (entry && entry.updatedAt) || null
+    }))
+    .filter((entry) => entry.username.length > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
+async function refreshLeaderboard(gameKey) {
+  if (!backend) return [];
+  const version = leaderboardVersions[gameKey] || 0;
+  try {
+    const entries = cleanLeaderboardEntries(await backend.getTop(gameKey, 50));
+    if ((leaderboardVersions[gameKey] || 0) === version) {
+      leaderboardCache[gameKey] = entries;
+    }
+    return leaderboardCache[gameKey] || entries;
+  } catch (err) {
+    console.warn(`[Arcade auth] Could not load leaderboard "${gameKey}".`, err);
+    if (!leaderboardCache[gameKey]) leaderboardCache[gameKey] = [];
+    return leaderboardCache[gameKey];
+  }
+}
+
+function refreshKnownLeaderboards() {
+  LEADERBOARD_KEYS.forEach((gameKey) => {
+    refreshLeaderboard(gameKey);
+  });
+}
+
+function cacheBestScore(gameKey, score, level = 0, displayName = null) {
+  const owner = currentLeaderboardOwnerKey(currentUser);
+  if (!owner) return false;
+
+  const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+  const cleanLevel = Math.max(0, Math.floor(Number(level) || 0));
+  const list = (leaderboardCache[gameKey] || []).slice();
+  const index = list.findIndex((entry) => entry.uid === owner);
+  const existing = index >= 0 ? list[index] : null;
+  if (existing && cleanScore <= existing.score) return false;
+
+  const entry = {
+    uid: owner,
+    username: displayName || (currentUser && currentUser.username) || "Player",
+    score: cleanScore,
+    level: cleanLevel,
+    updatedAt: Date.now()
+  };
+  if (index >= 0) list[index] = entry;
+  else list.push(entry);
+  list.sort((a, b) => b.score - a.score);
+  leaderboardCache[gameKey] = list;
+  leaderboardVersions[gameKey] = (leaderboardVersions[gameKey] || 0) + 1;
+  return true;
+}
+
 function setMessage(text, tone = "error") {
   messageEl.textContent = text || "";
   messageEl.className = "auth-message" + (text ? ` is-${tone}` : "");
@@ -422,6 +505,8 @@ function showSignedIn(user) {
   logoutBtn.textContent = `Log Out (${user.username})`;
   if (canvas) canvas.focus();
   if (window.arcadeLoginScene) window.arcadeLoginScene.hide();
+
+  refreshKnownLeaderboards();
 
   window.dispatchEvent(new CustomEvent("arcade-auth-changed", {
     detail: { user: { username: user.username, uid: user.uid || null }, backend: backend ? backend.kind : "none" }
@@ -629,11 +714,34 @@ window.arcadeAuth = {
 window.arcadeLeaderboard = {
   async submitScore(gameKey, score, level = 0, displayName = null) {
     if (!backend || !signedIn) return false;
-    return backend.submitScore(gameKey, score, level, displayName);
+    // Update the synchronous cache immediately so the C++ game's game-over
+    // screen shows the new best score in the same frame.
+    cacheBestScore(gameKey, score, level, displayName);
+    try {
+      const saved = await backend.submitScore(gameKey, score, level, displayName);
+      if (saved) {
+        // Reconcile with the stored board without blocking the game.
+        refreshLeaderboard(gameKey);
+      }
+      return saved;
+    } catch (err) {
+      console.warn(`[Arcade auth] Could not save leaderboard score for "${gameKey}".`, err);
+      refreshLeaderboard(gameKey);
+      return false;
+    }
   },
   async getTop(gameKey, max = 50) {
     if (!backend) return [];
-    return backend.getTop(gameKey, max);
+    const entries = cleanLeaderboardEntries(await backend.getTop(gameKey, max));
+    leaderboardCache[gameKey] = entries;
+    leaderboardVersions[gameKey] = (leaderboardVersions[gameKey] || 0) + 1;
+    return entries.slice(0, max);
+  },
+  getCached(gameKey) {
+    return (leaderboardCache[gameKey] || []).slice();
+  },
+  refresh(gameKey) {
+    return refreshLeaderboard(gameKey);
   }
 };
 

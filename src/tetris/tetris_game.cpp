@@ -2,6 +2,7 @@
 #include "tetris/colors.h"
 #include "tetris/game.h"
 #include "ui/button_helpers.h"
+#include "web_leaderboard.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -143,6 +144,9 @@ namespace
         const int boxY = 150;
         const int boxW = 400;
         const int boxH = 330;
+
+        // Load persisted best scores (web) into the leaderboard panel.
+        web_lb::RefreshAndMerge("tetris", tetris_leaderboard);
 
         // Consume the click that opened Tetris.
         BeginDrawing();
@@ -432,6 +436,8 @@ void playTetris()
                 break;
 
             bool newHigh = UpdateLeaderboard(name, score);
+            web_lb::Submit("tetris", score, 1, name);
+            web_lb::Merge("tetris", tetris_leaderboard);
             int choice = ShowTetrisPostGame(name, score, newHigh);
             if (WindowShouldClose())
                 break;
