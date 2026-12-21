@@ -20,12 +20,13 @@ const TEST_BOARDS_KEY = "arcadeTestLeaderboardsV1";
 
 const overlay = document.getElementById("authOverlay");
 const form = document.getElementById("authForm");
-const heading = document.getElementById("authHeading");
 const subtitle = document.getElementById("authSub");
+const loginTab = document.getElementById("authLoginTab");
 const usernameInput = document.getElementById("authUsername");
 const passwordInput = document.getElementById("authPassword");
 const submitBtn = document.getElementById("authSubmit");
 const switchBtn = document.getElementById("authSwitch");
+const hintMode = document.getElementById("authHintMode");
 const messageEl = document.getElementById("authMessage");
 const backendBadge = document.getElementById("authBackendBadge");
 const logoutBtn = document.getElementById("logoutBtn");
@@ -356,18 +357,17 @@ function setMessage(text, tone = "error") {
 
 function updateLabels() {
   const isSignup = mode === "signup";
-  heading.textContent = isSignup ? "Create Account" : "Log In";
   subtitle.textContent = isSignup
-    ? "Pick a username and password. No email needed."
-    : "Log in before playing. No email needed - just username and password.";
+    ? "Pick a username and password - no email needed."
+    : "Log in before playing - no email needed, just username and password.";
+  loginTab.classList.toggle("active", !isSignup);
+  loginTab.setAttribute("aria-selected", String(!isSignup));
+  switchBtn.classList.toggle("active", isSignup);
+  switchBtn.setAttribute("aria-selected", String(isSignup));
   usernameInput.autocomplete = "username";
   passwordInput.autocomplete = isSignup ? "new-password" : "current-password";
   passwordInput.placeholder = isSignup ? "At least 6 characters" : "Your password";
   submitBtn.textContent = busy ? submitBtn.textContent : (isSignup ? "Create Account" : "Log In");
-  switchBtn.textContent = isSignup
-    ? "Already have an account? Log In"
-    : "No account? Create a new one";
-  switchBtn.disabled = busy;
 }
 
 function setBusy(nextBusy, busyText) {
@@ -375,6 +375,7 @@ function setBusy(nextBusy, busyText) {
   usernameInput.disabled = busy;
   passwordInput.disabled = busy;
   submitBtn.disabled = busy;
+  loginTab.disabled = busy;
   switchBtn.disabled = busy;
   logoutBtn.disabled = busy;
   submitBtn.textContent = busy
@@ -532,19 +533,46 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+loginTab.addEventListener("click", () => {
+  if (busy || mode === "login") return;
+  setMode("login");
+});
+
 switchBtn.addEventListener("click", () => {
-  if (busy) return;
-  setMode(mode === "login" ? "signup" : "login");
+  if (busy || mode === "signup") return;
+  setMode("signup");
 });
 
 logoutBtn.addEventListener("click", async () => {
-  if (!backend) return;
+  if (!backend || logoutBtn.disabled) return;
   logoutBtn.disabled = true;
+
+  // Cover the running game immediately so the canvas/audio cannot flash or
+  // glitch while we sign out. The login scene is already on screen before reload.
+  mode = "login";
+  signedIn = false;
+  currentUser = null;
+  setMessage("");
+  switchBtn.classList.remove("attention");
+  updateLabels();
+  setBusy(true, "Logging out...");
+  overlay.style.display = "flex";
+  overlay.setAttribute("aria-hidden", "false");
+  document.body.classList.add("auth-locked");
+  logoutBtn.hidden = true;
+  if (canvas) canvas.blur();
+
   try {
     await backend.logout();
   } catch (err) {
     console.warn("[Arcade auth] Logout failed.", err);
   }
+
+  // Let the overlay paint. The starfield rocket/stars keep their phase across
+  // the reload via sessionStorage, so the scene continues seamlessly.
+  await new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  });
   window.location.reload();
 });
 
@@ -630,6 +658,9 @@ async function startAuth() {
   backendBadge.hidden = false;
   backendBadge.textContent = backend.label;
   backendBadge.classList.toggle("is-test", backend.kind === "local-test");
+  hintMode.textContent = backend.kind === "firebase"
+    ? "Firebase mode - games use your login name automatically."
+    : "Local test mode - accounts stay in this browser. Games use your login name automatically.";
   if (backend.kind === "local-test") {
     console.warn("[Arcade auth] " + backend.label + ". Fill firebase-config.js to use Firebase.");
   }
