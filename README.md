@@ -84,9 +84,9 @@ username|password
 - The signed-in username is shown at the top-right of the main menu.
 - Games no longer ask for a username: **every game uses your login name automatically**. In local PvP/Co-op the second player is simply called `Player 2`.
 
-> The local text file stores passwords in plain text as requested; it is only for local desktop login. Web builds skip this file completely and use Firebase instead (see the `firebase-test` branch).
+> The local text file stores passwords in plain text as requested; it is only for local desktop login. Web builds skip this file completely and use Firebase instead (see the `web` branch).
 
-This feature is on the local `local-login-test` branch and has not been pushed/merged into `gui` yet.
+This feature is part of the `gui` branch.
 
 ## Requirements
 
