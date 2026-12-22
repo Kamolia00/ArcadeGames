@@ -53,7 +53,11 @@ While `web/firebase-config.js` still has placeholder values, the web build runs 
 
 ### Leaderboards
 
-Web games save each player's best score automatically when a run ends (game over / level complete): players do not need to enter a name, and playing again with the same account updates that player's existing entry instead of adding a duplicate. Scores survive page reloads - in `localStorage` while local test mode is active, and in Firestore once Firebase is configured.
+Each web game board is one shared leaderboard for **all signed-in players**: every player's best score is listed together, highest first, and each account has exactly one entry per board. Playing again with the same account updates that player's existing entry instead of adding a duplicate or lowering it with a worse score. Players do not need to enter a name.
+
+- The full board is loaded before the login overlay closes (and refreshed in the background), so games show all players' scores from the first frame.
+- Scores survive page reloads - in `localStorage` while local test mode is active, and in Firestore once Firebase is configured.
+- **Firebase mode** shares one board across every browser and device. In **local test mode** the board is shared by every account created in that same browser profile; to let different browsers/devices see each other's scores on GitHub Pages, fill in `web/firebase-config.js` (see **Hosted Firebase mode** above).
 
 | Board key | Game / mode |
 |-----------|-------------|

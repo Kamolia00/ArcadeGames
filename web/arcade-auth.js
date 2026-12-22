@@ -385,6 +385,29 @@ function cleanLeaderboardEntries(entries) {
     .sort((a, b) => b.score - a.score);
 }
 
+function leaderboardEntryKey(entry) {
+  if (entry.uid) return `uid:${entry.uid}`;
+  return `name:${normalizeUsername(entry.username)}`;
+}
+
+// Combine two board snapshots, keeping the higher score for each player.
+// Used when a score is submitted while a background refresh is still in
+// flight so the optimistic entry and other players' scores are both kept.
+function mergeLeaderboardEntries(base, incoming) {
+  const byPlayer = new Map();
+  cleanLeaderboardEntries(base).forEach((entry) => {
+    byPlayer.set(leaderboardEntryKey(entry), entry);
+  });
+  cleanLeaderboardEntries(incoming).forEach((entry) => {
+    const key = leaderboardEntryKey(entry);
+    const previous = byPlayer.get(key);
+    if (!previous || entry.score > previous.score) {
+      byPlayer.set(key, entry);
+    }
+  });
+  return Array.from(byPlayer.values()).sort((a, b) => b.score - a.score);
+}
+
 async function refreshLeaderboard(gameKey) {
   if (!backend) return [];
   const version = leaderboardVersions[gameKey] || 0;
@@ -392,6 +415,8 @@ async function refreshLeaderboard(gameKey) {
     const entries = cleanLeaderboardEntries(await backend.getTop(gameKey, 50));
     if ((leaderboardVersions[gameKey] || 0) === version) {
       leaderboardCache[gameKey] = entries;
+    } else {
+      leaderboardCache[gameKey] = mergeLeaderboardEntries(leaderboardCache[gameKey] || [], entries);
     }
     return leaderboardCache[gameKey] || entries;
   } catch (err) {
@@ -402,9 +427,16 @@ async function refreshLeaderboard(gameKey) {
 }
 
 function refreshKnownLeaderboards() {
-  LEADERBOARD_KEYS.forEach((gameKey) => {
-    refreshLeaderboard(gameKey);
-  });
+  return Promise.all(LEADERBOARD_KEYS.map((gameKey) => refreshLeaderboard(gameKey)));
+}
+
+function waitForLeaderboardPrefetch() {
+  // Do not leave the login button stuck forever if the network is slow;
+  // the refresh keeps running in the background and fills the cache later.
+  return Promise.race([
+    refreshKnownLeaderboards(),
+    new Promise((resolve) => setTimeout(resolve, 4000))
+  ]);
 }
 
 function cacheBestScore(gameKey, score, level = 0, displayName = null) {
@@ -494,10 +526,15 @@ function showOverlay() {
   setTimeout(() => usernameInput.focus(), 30);
 }
 
-function showSignedIn(user) {
+async function showSignedIn(user) {
   signedIn = true;
   currentUser = user;
   setMessage("");
+
+  // Load every board before the login overlay disappears so all games show
+  // the shared leaderboard (all players' best scores) from the first frame.
+  await waitForLeaderboardPrefetch();
+
   overlay.style.display = "none";
   overlay.setAttribute("aria-hidden", "true");
   document.body.classList.remove("auth-locked");
@@ -505,8 +542,6 @@ function showSignedIn(user) {
   logoutBtn.textContent = `Log Out (${user.username})`;
   if (canvas) canvas.focus();
   if (window.arcadeLoginScene) window.arcadeLoginScene.hide();
-
-  refreshKnownLeaderboards();
 
   window.dispatchEvent(new CustomEvent("arcade-auth-changed", {
     detail: { user: { username: user.username, uid: user.uid || null }, backend: backend ? backend.kind : "none" }
@@ -601,7 +636,7 @@ form.addEventListener("submit", async (event) => {
       : await backend.login(username, password);
 
     passwordInput.value = "";
-    showSignedIn(user);
+    await showSignedIn(user);
   } catch (err) {
     console.warn("[Arcade auth]", err);
     if (mode === "login") {
@@ -785,10 +820,11 @@ async function startAuth() {
         console.warn("[Arcade auth] Could not prepare admin account.", err);
       }
     }
-    setBusy(false);
     if (existing) {
-      showSignedIn(existing);
+      await showSignedIn(existing);
+      setBusy(false);
     } else {
+      setBusy(false);
       showOverlay();
     }
   } catch (err) {
@@ -798,6 +834,12 @@ async function startAuth() {
     setMessage("Could not restore the session. Please log in again.", "error");
   }
 }
+
+// Keep open sessions fresh so scores from other players appear on the next
+// screen refresh and the next game start picks up the latest shared board.
+setInterval(() => {
+  if (signedIn && backend) refreshKnownLeaderboards();
+}, 15000);
 
 document.body.classList.add("auth-locked");
 updateLabels();
