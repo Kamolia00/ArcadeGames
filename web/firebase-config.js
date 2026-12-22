@@ -1,18 +1,13 @@
 // Firebase web configuration.
 //
-// 1. Create a Firebase project and add a Web app in the Firebase console.
-// 2. Copy the Web app config values below (replace every REPLACE_WITH_...).
-// 3. Enable Authentication -> Sign-in method -> Email/Password.
-// 4. Create a Firestore database and publish firebase/firestore.rules.
-//
-// Until the placeholders are replaced, the web build runs in LOCAL TEST MODE:
-// accounts are kept only in this browser's localStorage so the login /
-// create-account flow can be tested without touching the cloud.
+// Project: ArcadeGames (arcadegames-c6e07)
+// Auth: Email/Password (usernames are mapped to <username>@users.arcadegames.app)
+// Database: Cloud Firestore (firebase/firestore.rules)
 window.ARCADE_FIREBASE_CONFIG = {
-  apiKey: "REPLACE_WITH_WEB_API_KEY",
-  authDomain: "REPLACE_WITH_PROJECT_ID.firebaseapp.com",
-  projectId: "REPLACE_WITH_PROJECT_ID",
-  storageBucket: "REPLACE_WITH_PROJECT_ID.appspot.com",
-  messagingSenderId: "REPLACE_WITH_SENDER_ID",
-  appId: "REPLACE_WITH_APP_ID"
+  apiKey: "AIzaSyAeDrj5eOk9EOd6R3ZcVOeBL8oz5f33FXc",
+  authDomain: "arcadegames-c6e07.firebaseapp.com",
+  projectId: "arcadegames-c6e07",
+  storageBucket: "arcadegames-c6e07.firebasestorage.app",
+  messagingSenderId: "923423222652",
+  appId: "1:923423222652:web:f382a373857ab26905d2f9"
 };

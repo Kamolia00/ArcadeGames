@@ -18,16 +18,26 @@ The web build opens a **Log In** screen that is a pixel-exact copy of the deskto
 - A hidden built-in admin account is seeded automatically (in both local test mode and Firebase mode) and is not shown in the login UI.
 - Games no longer ask for a username: **every game uses your login name automatically**. In local PvP/Co-op the second player is simply called `Player 2`.
 
-### Hosted Firebase mode
+### Hosted Firebase mode (configured)
 
 The web login uses one Firebase project: **Firebase Authentication** for username/password accounts and **Cloud Firestore** for profiles + the global leaderboard.
 
+The hosted build is already wired to Firebase project **`arcadegames-c6e07`**:
+
+- `web/firebase-config.js` contains the real Web app config (the login screen shows **FIREBASE CONNECTED**).
+- **Authentication -> Sign-in method**: **Email/Password** is enabled; no email verification is used.
+- **Authorized domains** include `kamolia00.github.io` and `localhost`, so GitHub Pages and local testing can use Firebase Auth.
+- **Cloud Firestore** default database is in `me-central1` (Doha) with `firebase/firestore.rules` deployed.
+- `firebase/.firebaserc` selects `arcadegames-c6e07`, so future rules deploys can run from the `firebase/` folder with `firebase deploy --only firestore:rules`.
+
+To recreate this for a different Firebase project:
+
 1. In the Firebase console create **one project** (Spark/free plan, no card needed) and add a **Web app**.
-2. Copy the Web app config into `web/firebase-config.js`, replacing every `REPLACE_WITH_...` value.
+2. Copy the Web app config into `web/firebase-config.js`.
 3. **Authentication -> Sign-in method**: enable **Email/Password** only. Do not enable email verification.
 4. **Firestore Database**: create the default database in production mode.
 5. Publish the security rules from `firebase/firestore.rules` (paste them in **Firestore -> Rules**, or edit `firebase/.firebaserc`, then run `firebase deploy --only firestore:rules` from the `firebase/` folder).
-6. Rebuild or reload the web page. The login screen switches from local test mode to **Firebase mode** (the footer hint updates; the mode badge stays hidden to keep the login screen identical to the desktop GUI).
+6. Reload the web page. The login screen switches from local test mode to **Firebase mode** (the footer hint and mode badge update).
 7. Hidden admin account: on first load with no signed-in session, the page checks that the built-in admin account exists and creates it automatically if missing. If that auto-creation fails (for example Email/Password was not enabled yet, or the account already exists with a different password), create it manually in **Firebase Console -> Authentication -> Users -> Add user** (the built-in admin credentials are kept out of the UI and docs).
 
 How usernames work without email:
@@ -56,9 +66,9 @@ While `web/firebase-config.js` still has placeholder values, the web build runs 
 Each web game board is one shared leaderboard for **all signed-in players**: every player's best score is listed together, highest first, and each account has exactly one entry per board. Playing again with the same account updates that player's existing entry instead of adding a duplicate or lowering it with a worse score. Players do not need to enter a name.
 
 - The full board is loaded before the login overlay closes (and refreshed in the background), so games show all players' scores from the first frame. Open leaderboard screens also redraw live when another player's score arrives.
-- Login sessions are kept per browser tab (they survive reloads in that tab), so two tabs in the same browser can stay logged in as two different accounts while sharing the same local leaderboards.
-- Scores survive page reloads - in `localStorage` while local test mode is active, and in Firestore once Firebase is configured.
-- **Firebase mode** shares one board across every browser and device. In **local test mode** the board is shared by every account created in that same browser profile; two tabs in the same browser can test two accounts against that shared board, while to let different browsers/devices see each other's scores on GitHub Pages, fill in `web/firebase-config.js` (see **Hosted Firebase mode** above).
+- Login sessions are kept per browser tab/device session (they survive reloads in that tab), so two tabs in the same browser can stay logged in as two different accounts.
+- Scores survive page reloads and are stored in Firestore, so every account sees the same leaderboard from any browser or device.
+- **Firebase mode** (the live site) shares one board across every browser and device. In **local test mode** (only when `web/firebase-config.js` has placeholders) the board is shared by every account created in that same browser profile.
 
 | Board key | Game / mode |
 |-----------|-------------|
@@ -205,7 +215,7 @@ ArcadeGames/
 |-- web/                     # Browser shell and login/account frontend
 |   |-- shell.html           # HTML shell loaded by Emscripten
 |   |-- arcade-auth.js       # Login overlay, Firebase/local auth and leaderboard API
-|   `-- firebase-config.js   # Firebase web config placeholders
+|   `-- firebase-config.js   # Real Firebase web config (project arcadegames-c6e07)
 |-- firebase/                # Firebase project config and Firestore rules
 |   |-- .firebaserc
 |   |-- firebase.json
