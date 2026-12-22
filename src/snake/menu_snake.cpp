@@ -1,6 +1,7 @@
 #include <snake/menu_snake.h>
 #include <string>
 #include "ui/button_helpers.h"
+#include "web_leaderboard.h"
 
 int showmenu_snake()
 {
@@ -167,7 +168,8 @@ bool getPlayerColor_snake(Snake &snake, std::string prompt)
     return false;
 }
 
-int showPostGame_menu(bool won, bool levelComplete, int level, const std::map<std::string, int> &board)
+int showPostGame_menu(bool won, bool levelComplete, int level, std::map<std::string, int> &board,
+                      const std::string &boardKey)
 {
     Rectangle play_btn = {490, 480, 300, 56};
     Rectangle menu_btn = {490, 552, 300, 56};
@@ -202,6 +204,15 @@ int showPostGame_menu(bool won, bool levelComplete, int level, const std::map<st
             if (!finalVictory && CheckCollisionPointRec(m, menu_btn))
                 return 0; // main menu
         }
+
+        // Pick up scores saved by other players/tabs while this screen is open.
+        web_lb::Merge(boardKey, board);
+        entries.assign(board.begin(), board.end());
+        std::sort(entries.begin(), entries.end(),
+                  [](const std::pair<std::string, int> &a, const std::pair<std::string, int> &b)
+                  {
+                      return b.second < a.second;
+                  });
 
         BeginDrawing();
         menu_ui::DrawAnimatedMenuBackground();

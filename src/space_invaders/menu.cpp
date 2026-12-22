@@ -340,6 +340,8 @@ namespace si
             while (!WindowShouldClose())
             {
                 UpdateSpaceMusic();
+                // Keep the shared high-score panel live while it is open.
+                MergeSpaceLeaderboards();
 
                 if (IsKeyPressed(KEY_ESCAPE))
                     return 0;

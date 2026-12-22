@@ -55,9 +55,10 @@ While `web/firebase-config.js` still has placeholder values, the web build runs 
 
 Each web game board is one shared leaderboard for **all signed-in players**: every player's best score is listed together, highest first, and each account has exactly one entry per board. Playing again with the same account updates that player's existing entry instead of adding a duplicate or lowering it with a worse score. Players do not need to enter a name.
 
-- The full board is loaded before the login overlay closes (and refreshed in the background), so games show all players' scores from the first frame.
+- The full board is loaded before the login overlay closes (and refreshed in the background), so games show all players' scores from the first frame. Open leaderboard screens also redraw live when another player's score arrives.
+- Login sessions are kept per browser tab (they survive reloads in that tab), so two tabs in the same browser can stay logged in as two different accounts while sharing the same local leaderboards.
 - Scores survive page reloads - in `localStorage` while local test mode is active, and in Firestore once Firebase is configured.
-- **Firebase mode** shares one board across every browser and device. In **local test mode** the board is shared by every account created in that same browser profile; to let different browsers/devices see each other's scores on GitHub Pages, fill in `web/firebase-config.js` (see **Hosted Firebase mode** above).
+- **Firebase mode** shares one board across every browser and device. In **local test mode** the board is shared by every account created in that same browser profile; two tabs in the same browser can test two accounts against that shared board, while to let different browsers/devices see each other's scores on GitHub Pages, fill in `web/firebase-config.js` (see **Hosted Firebase mode** above).
 
 | Board key | Game / mode |
 |-----------|-------------|

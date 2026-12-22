@@ -398,7 +398,7 @@ int SnakeGame::Default_mode()
     updateLeaderboard(leaderboard_default, snake.getName(), snake.getScore());
     web_lb::Submit("snake_default", snake.getScore(), 0, snake.getName());
     web_lb::Merge("snake_default", leaderboard_default);
-    int choice = showPostGame_menu(won, false, 0, leaderboard_default);
+    int choice = showPostGame_menu(won, false, 0, leaderboard_default, "snake_default");
     return choice;
 }
 int SnakeGame::play_gui(int level)
@@ -643,7 +643,7 @@ int SnakeGame::play_gui(int level)
     updateLeaderboard(leaderboard_levels, snake.getName(), snake.getScore());
     web_lb::Submit("snake_levels", snake.getScore(), level, snake.getName());
     web_lb::Merge("snake_levels", leaderboard_levels);
-    int choice = showPostGame_menu(false, levelComplete, level, leaderboard_levels);
+    int choice = showPostGame_menu(false, levelComplete, level, leaderboard_levels, "snake_levels");
     if (levelComplete && level < 3 && choice == 1)
         return 1;
     return choice == 1 ? -1 : 0;

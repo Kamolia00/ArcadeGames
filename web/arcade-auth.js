@@ -69,6 +69,40 @@ function readJsonStorage(key, fallback) {
   }
 }
 
+// Local test-mode login sessions are kept in sessionStorage so every browser
+// tab stays logged in as its own account (and reloads restore that account),
+// while accounts and leaderboards in localStorage are shared by all tabs.
+function readTestSession() {
+  try {
+    let session = sessionStorage.getItem(TEST_SESSION_KEY);
+    if (!session) {
+      const legacy = localStorage.getItem(TEST_SESSION_KEY);
+      if (legacy) {
+        sessionStorage.setItem(TEST_SESSION_KEY, legacy);
+        localStorage.removeItem(TEST_SESSION_KEY);
+        session = legacy;
+      }
+    }
+    return session;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeTestSession(username) {
+  try {
+    sessionStorage.setItem(TEST_SESSION_KEY, username);
+    localStorage.removeItem(TEST_SESSION_KEY);
+  } catch (_) {}
+}
+
+function clearTestSession() {
+  try {
+    sessionStorage.removeItem(TEST_SESSION_KEY);
+    localStorage.removeItem(TEST_SESSION_KEY);
+  } catch (_) {}
+}
+
 // ---------------------------------------------------------------------------
 // Local test backend (used only while firebase-config.js has placeholders)
 // ---------------------------------------------------------------------------
@@ -99,7 +133,7 @@ function createLocalTestBackend() {
     label: "LOCAL TEST MODE - no Firebase connected yet",
 
     async restore() {
-      const session = localStorage.getItem(TEST_SESSION_KEY);
+      const session = readTestSession();
       const users = loadUsers();
       if (session && users[session]) {
         return { username: users[session].username };
@@ -113,7 +147,7 @@ function createLocalTestBackend() {
       if (!account || account.password !== password) {
         throw makeError("auth/invalid-credential", "No matching account");
       }
-      localStorage.setItem(TEST_SESSION_KEY, username);
+      writeTestSession(username);
       return { username: account.username };
     },
 
@@ -125,16 +159,16 @@ function createLocalTestBackend() {
       // Test mode only: localStorage is not secure storage.
       users[username] = { username, password };
       saveUsers(users);
-      localStorage.setItem(TEST_SESSION_KEY, username);
+      writeTestSession(username);
       return { username };
     },
 
     async logout() {
-      localStorage.removeItem(TEST_SESSION_KEY);
+      clearTestSession();
     },
 
     async submitScore(gameKey, score, level = 0, displayName = null) {
-      const session = localStorage.getItem(TEST_SESSION_KEY);
+      const session = readTestSession();
       if (!session) return false;
 
       const boards = loadBoards();
@@ -180,9 +214,12 @@ async function createFirebaseBackend(cfg) {
   const db = dbSdk.getFirestore(app);
 
   try {
-    await authSdk.setPersistence(auth, authSdk.browserLocalPersistence);
+    // Session persistence keeps each browser tab signed in as its own account
+    // (it survives reloads) so two tabs can test two different players.
+    const persistence = authSdk.browserSessionPersistence || authSdk.browserLocalPersistence;
+    await authSdk.setPersistence(auth, persistence);
   } catch (err) {
-    console.warn("[Arcade auth] Local persistence unavailable, using session default.", err);
+    console.warn("[Arcade auth] Session persistence unavailable, using default.", err);
   }
 
   let currentUser = null;
@@ -840,6 +877,15 @@ async function startAuth() {
 setInterval(() => {
   if (signedIn && backend) refreshKnownLeaderboards();
 }, 15000);
+
+// In local test mode every tab shares the same localStorage leaderboards.
+// Refresh this tab's cache as soon as another tab saves a score so two tabs
+// with two different accounts update each other's boards immediately.
+window.addEventListener("storage", (event) => {
+  if (!signedIn || !backend || backend.kind !== "local-test") return;
+  if (event.key !== TEST_BOARDS_KEY && event.key !== null) return;
+  refreshKnownLeaderboards();
+});
 
 document.body.classList.add("auth-locked");
 updateLabels();

@@ -155,6 +155,8 @@ namespace
         while (!WindowShouldClose())
         {
             UpdateMenuMusic();
+            // Keep the shared board live while other players/tabs save scores.
+            web_lb::Merge("tetris", tetris_leaderboard);
 
             if (IsKeyPressed(KEY_ESCAPE))
                 return false;
@@ -356,6 +358,7 @@ namespace
         while (!WindowShouldClose())
         {
             UpdateMenuMusic();
+            web_lb::Merge("tetris", tetris_leaderboard);
 
             if (IsKeyPressed(KEY_ESCAPE))
                 return 0;
