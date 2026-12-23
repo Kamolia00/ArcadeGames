@@ -163,7 +163,7 @@ namespace si
                 DrawMenuBackground();
                 DrawTitle(84.0f, 56.0f);
 
-                const char *subtitle = "5 LEVELS - 1 BOSS - RANDOM POWER-UPS";
+                const char *subtitle = "5 LEVELS + HIDDEN LOOPS - 1 BOSS - POWER-UPS";
                 Vector2 sw = MeasureRetro(subtitle, 20.0f);
                 DrawRetro(subtitle, (WINDOW_W - sw.x) / 2.0f, 172.0f, 20.0f, LIGHTGRAY);
 
@@ -314,7 +314,7 @@ namespace si
                                const std::string &name, Color shipColor,
                                bool newHigh, int livesLeft = 0, int respawnsLeft = 0,
                                bool coop = false, const std::string &name2 = "",
-                               Color color2 = BLUE)
+                               Color color2 = BLUE, int hiddenLoop = 0)
         {
             Rectangle playBtn = {470, 540, 160, 55};
             Rectangle menuBtn = {650, 540, 160, 55};
@@ -356,12 +356,20 @@ namespace si
                 }
                 else if (mode == PostMode::HiddenComplete)
                 {
-                    heading = "HIDDEN LEVEL CLEARED!";
+                    heading = TextFormat("HIDDEN LOOP %d CLEARED!", hiddenLoop);
                     headingColor = cyan;
                 }
                 else if (mode == PostMode::LevelComplete)
                 {
-                    heading = TextFormat("LEVEL %02d COMPLETE!", level);
+                    if (hiddenLoop > 0)
+                    {
+                        heading = TextFormat("HIDDEN LV %02d CLEARED!", level);
+                        headingColor = cyan;
+                    }
+                    else
+                    {
+                        heading = TextFormat("LEVEL %02d COMPLETE!", level);
+                    }
                 }
                 else
                 {
@@ -392,7 +400,7 @@ namespace si
                 }
                 if (mode == PostMode::Victory)
                 {
-                    const char *hint = "A hidden level has appeared!";
+                    const char *hint = "Hidden mode: same 5 levels, faster each loop, lives carried!";
                     Vector2 hw2 = MeasureRetro(hint, 18.0f);
                     DrawRetro(hint, (WINDOW_W - hw2.x) / 2.0f, infoY, 18.0f, cyan);
                 }
@@ -404,18 +412,26 @@ namespace si
                 }
                 else if (mode == PostMode::HiddenComplete)
                 {
-                    std::string line = TextFormat("Lives remaining: %d (kept for replay)", livesLeft);
+                    std::string line = TextFormat("Lives carried over: %d - next loop is faster!", livesLeft);
                     Vector2 lw = MeasureRetro(line.c_str(), 18.0f);
                     DrawRetro(line.c_str(), (WINDOW_W - lw.x) / 2.0f, infoY, 18.0f, LIGHTGRAY);
                 }
                 else if (mode == PostMode::HiddenGameOver)
                 {
                     std::string line = respawnsLeft > 0
-                                           ? TextFormat("Spawn again with 1 life - %d left", respawnsLeft)
+                                           ? TextFormat("Loop %d LV %02d - spawn with 1 life (%d left)",
+                                                        hiddenLoop, level, respawnsLeft)
                                            : std::string("No respawns left");
                     Vector2 lw = MeasureRetro(line.c_str(), 18.0f);
                     DrawRetro(line.c_str(), (WINDOW_W - lw.x) / 2.0f, infoY, 18.0f,
                               respawnsLeft > 0 ? GREEN : LIGHTGRAY);
+                }
+                else if (mode == PostMode::LevelComplete && hiddenLoop > 0)
+                {
+                    std::string line = TextFormat("Loop %d - lives carried over: %d (no reset)",
+                                                  hiddenLoop, livesLeft);
+                    Vector2 lw = MeasureRetro(line.c_str(), 18.0f);
+                    DrawRetro(line.c_str(), (WINDOW_W - lw.x) / 2.0f, infoY, 18.0f, LIGHTGRAY);
                 }
 
                 // Leaderboard panel (kept low enough that the NEW HIGH SCORE
@@ -426,9 +442,16 @@ namespace si
                 if (mode == PostMode::LevelComplete)
                 {
                     const LevelConfig &next = GetLevelConfig(level + 1);
-                    std::string nextLine = next.bossLevel
-                                               ? "Next up: Level 05 - BOSS LEVEL"
-                                               : TextFormat("Next up: Level %02d - %s", next.level, next.name);
+                    std::string nextLine;
+                    if (hiddenLoop > 0)
+                        nextLine = next.bossLevel
+                                       ? TextFormat("Next up: Loop %d LV 05 - BOSS LEVEL", hiddenLoop)
+                                       : TextFormat("Next up: Loop %d LV %02d - %s",
+                                                    hiddenLoop, next.level, next.name);
+                    else if (next.bossLevel)
+                        nextLine = "Next up: Level 05 - BOSS LEVEL";
+                    else
+                        nextLine = TextFormat("Next up: Level %02d - %s", next.level, next.name);
                     Vector2 nlw = MeasureRetro(nextLine.c_str(), 18.0f);
                     DrawRetro(nextLine.c_str(), (WINDOW_W - nlw.x) / 2.0f, 492.0f, 18.0f,
                               next.bossLevel ? orangeRed : LIGHTGRAY);
@@ -436,7 +459,9 @@ namespace si
 
                 const char *playLabel = "Play Again";
                 if (mode == PostMode::Victory)
-                    playLabel = "Hidden Level";
+                    playLabel = "Hidden Mode";
+                else if (mode == PostMode::HiddenComplete)
+                    playLabel = "Next Loop";
                 else if (mode == PostMode::LevelComplete)
                     playLabel = "Next Level";
                 else if (mode == PostMode::HiddenGameOver)
@@ -507,29 +532,34 @@ void playSpaceInvaders()
         int score = 0;
         int level = 1;
         int startingLives = 3;
-        int respawnsLeft = 2; // Hidden level: spawn again with 1 life, max twice.
+        int hiddenLoop = 0; // 0 = normal 5-level campaign, 1+ = hidden loops
+        int respawnsLeft = 2; // Hidden mode: spawn again with 1 life, max twice.
         bool freshStart = true;
+        bool preserveLives = false;
 
         while (!WindowShouldClose())
         {
             int startingHigh = LeaderboardBest();
-            LevelOutcome outcome = game.runLevel(level, score, startingHigh, startingLives, freshStart);
+            LevelOutcome outcome = game.runLevel(level, score, startingHigh, startingLives,
+                                                 freshStart, hiddenLoop, preserveLives);
             freshStart = false;
+            preserveLives = false;
             bool newHigh = UpdateLeaderboard(teamName, score);
 
             if (outcome == LevelOutcome::ExitToMenu)
                 break;
 
-            // Hidden level: lives do not reset, and dying allows up to two
-            // respawns with a single life.
-            if (level == HIDDEN_LEVEL)
+            // Hidden mode: replay the same 5 levels. Lives never reset between
+            // hidden levels/loops and every loop runs faster; dying allows up
+            // to two respawns with a single life.
+            if (hiddenLoop > 0)
             {
                 int livesLeft = game.LivesLeft();
                 if (outcome == LevelOutcome::GameOver)
                 {
                     int choice = ShowPostGameScreen(PostMode::HiddenGameOver, level, score, name1,
                                                     color1, newHigh, livesLeft, respawnsLeft,
-                                                    coop, name2, color2);
+                                                    coop, name2, color2, hiddenLoop);
                     if (WindowShouldClose())
                         break;
                     if (choice == 1 && respawnsLeft > 0)
@@ -542,15 +572,34 @@ void playSpaceInvaders()
                     break;
                 }
 
-                int choice = ShowPostGameScreen(PostMode::HiddenComplete, level, score, name1,
+                if (level >= MAX_LEVEL)
+                {
+                    int choice = ShowPostGameScreen(PostMode::HiddenComplete, level, score, name1,
+                                                    color1, newHigh, livesLeft, respawnsLeft,
+                                                    coop, name2, color2, hiddenLoop);
+                    if (WindowShouldClose())
+                        break;
+                    if (choice == 1)
+                    {
+                        // Next hidden loop: back to level 1, lives kept, faster.
+                        hiddenLoop++;
+                        level = 1;
+                        preserveLives = true;
+                        continue;
+                    }
+                    break;
+                }
+
+                int choice = ShowPostGameScreen(PostMode::LevelComplete, level, score, name1,
                                                 color1, newHigh, livesLeft, respawnsLeft,
-                                                coop, name2, color2);
+                                                coop, name2, color2, hiddenLoop);
                 if (WindowShouldClose())
                     break;
                 if (choice == 1)
                 {
-                    // Replay hidden level without resetting lives.
-                    startingLives = livesLeft;
+                    // Next hidden level: keep every pilot's lives (no reset).
+                    level++;
+                    preserveLives = true;
                     continue;
                 }
                 break;
@@ -559,7 +608,7 @@ void playSpaceInvaders()
             if (outcome == LevelOutcome::GameOver)
             {
                 int choice = ShowPostGameScreen(PostMode::GameOver, level, score, name1, color1,
-                                                newHigh, 0, 0, coop, name2, color2);
+                                                newHigh, 0, 0, coop, name2, color2, 0);
                 if (WindowShouldClose())
                     break;
                 if (choice == 1)
@@ -567,6 +616,7 @@ void playSpaceInvaders()
                     score = 0;
                     level = 1;
                     startingLives = 3;
+                    hiddenLoop = 0;
                     respawnsLeft = 2;
                     freshStart = true; // New run: both pilots start fresh.
                     continue;
@@ -579,20 +629,23 @@ void playSpaceInvaders()
                 int livesLeft = game.LivesLeft();
                 int choice = ShowPostGameScreen(PostMode::Victory, level, score, name1,
                                                 color1, newHigh, livesLeft, respawnsLeft,
-                                                coop, name2, color2);
+                                                coop, name2, color2, 0);
                 if (WindowShouldClose())
                     break;
                 if (choice == 1)
                 {
-                    level = HIDDEN_LEVEL;
-                    startingLives = livesLeft; // Carry lives into hidden level.
+                    // Enter hidden mode: replay the same 5 levels faster and
+                    // carry the pilots' remaining lives into loop 1.
+                    hiddenLoop = 1;
+                    level = 1;
+                    preserveLives = true;
                     continue;
                 }
                 break;
             }
 
             int choice = ShowPostGameScreen(PostMode::LevelComplete, level, score, name1, color1,
-                                            newHigh, 0, 0, coop, name2, color2);
+                                            newHigh, 0, 0, coop, name2, color2, 0);
             if (WindowShouldClose())
                 break;
             if (choice == 1)

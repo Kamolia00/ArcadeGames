@@ -209,7 +209,7 @@ int main()
                             if (getPlayerSymbol(p1, p1.getName()))
                                 step = 2;
                             else
-                                step = 0; // back -> Player 1 name
+                                cancel = true; // back -> game mode menu
                         }
                         else
                         {
@@ -260,7 +260,7 @@ int main()
                                 step = 2;
                             }
                             else
-                                step = 0; // back -> Player 1 name
+                                cancel = true; // back -> game mode menu
                         }
                         else
                         {
@@ -332,7 +332,7 @@ int main()
                             if (getPlayerSymbol_c4(p1, p1.getName()))
                                 step = 2;
                             else
-                                step = 0; // back -> Player 1 name
+                                cancel = true; // back -> game mode menu
                         }
                         else
                         {
@@ -383,7 +383,7 @@ int main()
                                 step = 2;
                             }
                             else
-                                step = 0; // back -> Player 1 name
+                                cancel = true; // back -> game mode menu
                         }
                         else
                         {
@@ -453,7 +453,7 @@ int main()
                         if (getPlayerColor_snake(s1, ""))
                             step = 2;
                         else
-                            step = 0; // back -> name
+                            cancel = true; // back -> game mode menu
                     }
                 }
                 if (cancel)
@@ -532,7 +532,7 @@ int main()
                             if (getPlayerColor_pong(p1))
                                 step = 2;
                             else
-                                step = 0; // back -> P1 name
+                                cancel = true; // back -> game mode menu
                         }
                         else if (step == 2)
                         {
@@ -546,7 +546,7 @@ int main()
                             if (getPlayerColor_pong(p2))
                                 step = 4;
                             else
-                                step = 2; // back -> P2 name
+                                step = 1; // back -> P1 color (P2 name is automatic)
                         }
                         else
                         {
@@ -596,7 +596,7 @@ int main()
                             if (getPlayerColor_pong(p1))
                                 step = 2;
                             else
-                                step = 0; // back -> P1 name
+                                cancel = true; // back -> game mode menu
                         }
                         else if (step == 2)
                         {

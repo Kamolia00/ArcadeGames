@@ -31,7 +31,6 @@ namespace si
     constexpr int BORDER_SIZE = 700;
     constexpr int BOTTOM_BAR_Y = 650;
     constexpr int MAX_LEVEL = 5;
-    constexpr int HIDDEN_LEVEL = 6;
     constexpr float POWERUP_DURATION = 12.0f;
 
     enum class LevelOutcome
@@ -99,11 +98,15 @@ namespace si
 
         // Runs one level. `score` is cumulative across the campaign and is
         // updated in place. `startingHighScore` is used for the HUD only.
-        // `startingLives` lets the hidden level carry lives over without resetting.
         // `freshStart` revives every pilot (used when restarting after a game over).
+        // `hiddenLoop` > 0 selects the hidden loop number: each loop replays the
+        // same 5 levels faster, and `preserveLives` carries each pilot's lives
+        // across hidden levels without resetting them.
         LevelOutcome runLevel(int level, int &score, int startingHighScore, int startingLives = 3,
-                              bool freshStart = false);
+                              bool freshStart = false, int hiddenLoop = 0,
+                              bool preserveLives = false);
         int LivesLeft() const;
+        float HiddenSpeedMultiplier() const;
 
     private:
         static const int MAX_PLAYERS = 2;
@@ -207,6 +210,7 @@ namespace si
 
         // Level state.
         int currentLevel;
+        int hiddenLoop; // 0 = normal campaign, 1+ = hidden 5-level loop number
         const LevelConfig *cfg;
         int score;
         int highScore;
@@ -256,7 +260,8 @@ namespace si
         void UnloadAssets();
         void PlaySfx(int index, float volume = 1.0f);
 
-        void ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives, bool freshStart);
+        void ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives,
+                        bool freshStart, int loop, bool preserveLives);
         void Update(float dt);
         void UpdatePlayer(float dt);
         void UpdateAliens(float dt);
@@ -293,6 +298,9 @@ namespace si
         int AlienHeight(int type) const;
         int BossPhaseForHp() const;
         float CurrentAlienSpeed() const;
+        float SpeedScale() const;
+        float EffectiveAlienSpeed() const;
+        float EffectiveAlienDrop() const;
         int ScoreMultiplier() const;
         int ActiveShipCount() const;
         int PickTargetShip() const;
