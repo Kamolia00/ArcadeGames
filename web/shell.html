@@ -111,11 +111,13 @@
         }
 
         #authBackendBadge { display: none !important; }
+        /* Bottom-right of the 16:9 canvas (mirrors the bottom-left MUTE button)
+           so it never covers the top-right pause buttons or side panels. */
         #logoutBtn {
             position: fixed;
-            top: 12px;
             right: 12px;
-            z-index: 10001;
+            bottom: 10px;
+            z-index: 9999;
             padding: 8px 12px;
             border: 2px solid #3296c8;
             border-radius: 0;
@@ -125,7 +127,13 @@
             font-size: 16px;
             line-height: 16px;
             letter-spacing: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            box-sizing: border-box;
+            max-width: 220px;
             cursor: pointer;
+            transform-origin: bottom right;
         }
         #logoutBtn:hover:not(:disabled) { background: #3296c8; color: #fff; }
         #logoutBtn:disabled { opacity: 0.6; cursor: default; }
@@ -177,6 +185,27 @@
     }
     fitAuthStage();
     window.addEventListener('resize', fitAuthStage);
+
+    // Keep the Log Out button anchored to the bottom-right corner of the
+    // canvas itself (including when the viewport is letterboxed), scaled
+    // with the canvas so it stays clear of every game's HUD controls.
+    (function () {
+        var btn = document.getElementById('logoutBtn');
+        function placeLogoutBtn() {
+            var rect = canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            var scale = Math.max(0.65, Math.min(1, rect.width / 1280));
+            var margin = Math.round(10 * Math.min(1, rect.width / 1280));
+            btn.style.right = Math.max(0, window.innerWidth - rect.right + margin) + 'px';
+            btn.style.bottom = Math.max(0, window.innerHeight - rect.bottom + margin) + 'px';
+            btn.style.transform = 'scale(' + scale + ')';
+        }
+        placeLogoutBtn();
+        window.addEventListener('resize', placeLogoutBtn);
+        window.addEventListener('load', placeLogoutBtn);
+        if (window.ResizeObserver) new ResizeObserver(placeLogoutBtn).observe(canvas);
+        setTimeout(placeLogoutBtn, 100);
+    })();
 
     // ----- Exact desktop login screen renderer (raylib default bitmap font + formulas) -----
     (function () {

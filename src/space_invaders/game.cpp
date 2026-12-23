@@ -51,17 +51,17 @@ namespace si
             {1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1},
             {1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1}};
 
-        const LevelConfig LEVELS[HIDDEN_LEVEL] = {
+        const LevelConfig LEVELS[MAX_LEVEL] = {
             // level, name, shields, rows, cols, speed, drop, fireInterval, laserSpeed, drop%, mysteryMin, mysteryMax, armored, boss
             // The first two levels are warm-ups: the formation holds position
-            // (speed 0), and only starts marching from level 3 onwards.
+            // (speed 0), and only starts marching from level 3 onwards. In hidden
+            // loops the same 5 levels replay faster and those warm-up formations
+            // also start moving.
             {1, "PATROL DUTY", 3, 5, 11, 0.0f, 0.0f, 1.05f, 220.0f, 16, 11.0f, 19.0f, false, false},
             {2, "TWO SHIELDS", 2, 5, 11, 0.0f, 0.0f, 0.95f, 230.0f, 18, 10.0f, 17.0f, false, false},
             {3, "LAST SHIELD", 1, 5, 11, 42.0f, 8.0f, 1.05f, 235.0f, 18, 10.0f, 17.0f, true, false},
             {4, "NO SHIELDS", 0, 6, 11, 50.0f, 10.0f, 0.95f, 250.0f, 20, 9.0f, 16.0f, true, false},
-            {5, "BOSS LEVEL", 2, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 25, 9.0f, 15.0f, true, true},
-            // Hidden bonus level unlocked after beating all 5 normal levels.
-            {6, "HIDDEN SECTOR", 1, 7, 11, 68.0f, 12.0f, 0.72f, 280.0f, 26, 7.0f, 12.0f, true, false}};
+            {5, "BOSS LEVEL", 2, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 25, 9.0f, 15.0f, true, true}};
 
         // 11x7 ship silhouette (the reference spaceship sprite downsampled to
         // its 4x4 pixel units). Drawn in white and tinted with the chosen
@@ -243,12 +243,12 @@ namespace si
 
     const LevelConfig &GetLevelConfig(int level)
     {
-        return LEVELS[ClampInt(level - 1, 0, HIDDEN_LEVEL - 1)];
+        return LEVELS[ClampInt(level - 1, 0, MAX_LEVEL - 1)];
     }
 
     Game::Game(const std::string &playerName, Color shipColor, bool coop,
                const std::string &player2Name, Color player2Color)
-        : playerCount(coop ? 2 : 1), coop(coop), texturesLoaded(false), currentLevel(1), cfg(&LEVELS[0]),
+        : playerCount(coop ? 2 : 1), coop(coop), texturesLoaded(false), currentLevel(1), hiddenLoop(0), cfg(&LEVELS[0]),
           score(0), highScore(0), shieldDropTriggered(false),
           alienDirection(1), initialAlienCount(0), alienFireTimer(1.0f), elapsedTime(0), mysterySpeed(0),
           mysteryTimer(0), mysteryAlive(false), bossActive(false), bossHp(0), bossMaxHp(BOSS_MAX_HP), bossDir(1),
@@ -410,16 +410,49 @@ namespace si
         return 0;
     }
 
+    float Game::SpeedScale() const
+    {
+        if (hiddenLoop <= 0)
+            return 1.0f;
+        // Hidden loop 1 = 1.25x, loop 2 = 1.50x, ... capped at 4x so the
+        // game keeps getting faster without becoming impossible to render.
+        return std::min(4.0f, 1.0f + 0.25f * (float)hiddenLoop);
+    }
+
+    float Game::HiddenSpeedMultiplier() const
+    {
+        return SpeedScale();
+    }
+
+    float Game::EffectiveAlienSpeed() const
+    {
+        float base = cfg->alienSpeed;
+        // The normal warm-up levels 1-2 stay still; hidden loops make them
+        // march too so every hidden level is faster.
+        if (base <= 0.0f && hiddenLoop > 0)
+            base = 28.0f;
+        return base * SpeedScale();
+    }
+
+    float Game::EffectiveAlienDrop() const
+    {
+        float drop = cfg->alienDrop;
+        if (drop <= 0.0f && hiddenLoop > 0)
+            drop = 6.0f;
+        return drop * SpeedScale();
+    }
+
     float Game::CurrentAlienSpeed() const
     {
+        float base = EffectiveAlienSpeed();
         if (initialAlienCount <= 0)
-            return cfg->alienSpeed;
+            return base;
         int alive = 0;
         for (const auto &a : aliens)
             if (a.alive)
                 alive++;
         float cleared = 1.0f - (float)alive / (float)initialAlienCount;
-        return cfg->alienSpeed * (1.0f + 1.2f * cleared);
+        return base * (1.0f + 1.2f * cleared);
     }
 
     int Game::LivesLeft() const
@@ -506,9 +539,11 @@ namespace si
         return true;
     }
 
-    void Game::ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives, bool freshStart)
+    void Game::ResetLevel(int level, int &scoreRef, int startingHigh, int startingLives,
+                          bool freshStart, int loop, bool preserveLives)
     {
         currentLevel = level;
+        hiddenLoop = loop;
         cfg = &GetLevelConfig(level);
         score = scoreRef;
         highScore = std::max(startingHigh, score);
@@ -528,7 +563,8 @@ namespace si
             bool keepFallen = (i < playerCount) && coop && !freshStart && anyAlive &&
                               !(s.active && s.lives > 0);
             s.active = (i < playerCount) && !keepFallen;
-            s.lives = keepFallen ? 0 : std::max(1, startingLives);
+            int carriedLives = preserveLives && !freshStart ? s.lives : startingLives;
+            s.lives = keepFallen ? 0 : std::max(1, carriedLives);
             if (keepFallen)
                 hasFallen = true;
             if (playerCount == 1)
@@ -568,8 +604,8 @@ namespace si
         bossHp = 0;
         bossMaxHp = BOSS_MAX_HP;
         bossDir = 1.0f;
-        bossFireTimer = 1.4f;
-        bossSpawnTimer = 6.5f;
+        bossFireTimer = 1.4f / SpeedScale();
+        bossSpawnTimer = 6.5f / SpeedScale();
         bossHitFlash = 0.0f;
         bossBob = 0.0f;
         bossPhase = 0;
@@ -650,9 +686,9 @@ namespace si
     }
 
     LevelOutcome Game::runLevel(int level, int &scoreRef, int startingHighScore, int startingLives,
-                                bool freshStart)
+                                bool freshStart, int hiddenLoop, bool preserveLives)
     {
-        ResetLevel(level, scoreRef, startingHighScore, startingLives, freshStart);
+        ResetLevel(level, scoreRef, startingHighScore, startingLives, freshStart, hiddenLoop, preserveLives);
         LevelOutcome outcome = LevelOutcome::ExitToMenu;
 
         while (!WindowShouldClose())
@@ -926,7 +962,8 @@ namespace si
             return;
 
         // Levels 1 and 2: aliens stay put (they still flash when hit).
-        if (cfg->alienSpeed <= 0.0f)
+        // Hidden loops make every level move (EffectiveAlienSpeed > 0).
+        if (EffectiveAlienSpeed() <= 0.0f)
         {
             for (auto &a : aliens)
                 if (a.hitFlash > 0.0f)
@@ -958,7 +995,7 @@ namespace si
                 if (a.alive)
                     a.position.x -= alienDirection * overshoot;
             alienDirection *= -1;
-            MoveAliensDown(cfg->alienDrop);
+            MoveAliensDown(EffectiveAlienDrop());
         }
     }
 
@@ -998,8 +1035,8 @@ namespace si
         m.hp = 1;
         m.maxHp = 1;
         m.dir = fromLeft ? 1.0f : -1.0f;
-        m.speed = 85.0f + phase * 12.0f;
-        m.fireTimer = 1.5f + (slot % 3) * 0.4f + GetRandomValue(0, 30) / 100.0f;
+        m.speed = (85.0f + phase * 12.0f) * SpeedScale();
+        m.fireTimer = (1.5f + (slot % 3) * 0.4f + GetRandomValue(0, 30) / 100.0f) / SpeedScale();
         m.hitFlash = 0.0f;
         m.wobble = slot * 1.3f;
         m.alive = true;
@@ -1044,10 +1081,10 @@ namespace si
             int toSpawn = std::min(2, room);
             for (int i = 0; i < toSpawn; i++)
                 SpawnBossMinion(phase);
-            bossSpawnTimer = 6.5f - phase * 0.8f;
+            bossSpawnTimer = std::max(2.0f, (6.5f - phase * 0.8f) / SpeedScale());
         }
 
-        float speed = 62.0f + phase * 18.0f;
+        float speed = (62.0f + phase * 18.0f) * SpeedScale();
         Rectangle br = BossRect();
         bossPos.x += bossDir * speed * dt;
         float leftLimit = 40.0f;
@@ -1082,14 +1119,14 @@ namespace si
             float baseAngle = atan2f(target.y - origin.y, target.x - origin.x);
             int shots = phase == 0 ? 1 : 3;
             float spread = 0.26f;
-            float bulletSpeed = 215.0f + phase * 15.0f;
+            float bulletSpeed = (215.0f + phase * 15.0f) * SpeedScale();
             for (int i = 0; i < shots; i++)
             {
                 float angle = baseAngle + (i - (shots - 1) / 2.0f) * spread;
                 Vector2 vel = {cosf(angle) * bulletSpeed, sinf(angle) * bulletSpeed};
                 SpawnEnemyLaser(origin, vel);
             }
-            bossFireTimer = phase == 0 ? 1.10f : (phase == 1 ? 1.00f : 0.90f);
+            bossFireTimer = (phase == 0 ? 1.10f : (phase == 1 ? 1.00f : 0.90f)) / SpeedScale();
             PlaySfx(0, 0.25f);
         }
     }
@@ -1122,8 +1159,9 @@ namespace si
             if (m.fireTimer <= 0.0f)
             {
                 SpawnEnemyLaser({m.pos.x + w / 2.0f, m.pos.y + AlienHeight(1)},
-                                {0.0f, 195.0f + bossPhase * 12.0f});
-                m.fireTimer = 2.3f - bossPhase * 0.15f + GetRandomValue(0, 50) / 100.0f;
+                                {0.0f, (195.0f + bossPhase * 12.0f) * SpeedScale()});
+                m.fireTimer = std::max(0.25f,
+                    (2.3f - bossPhase * 0.15f + GetRandomValue(0, 50) / 100.0f) / SpeedScale());
             }
         }
     }
@@ -1159,13 +1197,14 @@ namespace si
             const Alien &shooter = aliens[chosen];
             Vector2 pos = {shooter.position.x + AlienWidth(shooter.type) / 2.0f,
                            shooter.position.y + AlienHeight(shooter.type)};
-            SpawnEnemyLaser(pos, {0.0f, cfg->enemyLaserSpeed});
+            SpawnEnemyLaser(pos, {0.0f, cfg->enemyLaserSpeed * SpeedScale()});
             PlaySfx(0, 0.18f);
         }
 
-        alienFireTimer = cfg->alienFireInterval * (0.78f + GetRandomValue(0, 50) / 100.0f);
-        if (alienFireTimer < 0.2f)
-            alienFireTimer = 0.2f;
+        alienFireTimer = (cfg->alienFireInterval / SpeedScale()) *
+                         (0.78f + GetRandomValue(0, 50) / 100.0f);
+        if (alienFireTimer < 0.16f)
+            alienFireTimer = 0.16f;
     }
 
     void Game::UpdateMystery(float dt)
@@ -1189,12 +1228,12 @@ namespace si
             if (GetRandomValue(0, 1) == 0)
             {
                 mysteryPos.x = 25.0f;
-                mysterySpeed = 150.0f;
+                mysterySpeed = 150.0f * SpeedScale();
             }
             else
             {
                 mysteryPos.x = FIELD_W - 25.0f - w;
-                mysterySpeed = -150.0f;
+                mysterySpeed = -150.0f * SpeedScale();
             }
             mysteryTimer = cfg->mysteryMin + GetRandomValue(0, 100) / 100.0f * (cfg->mysteryMax - cfg->mysteryMin);
         }
@@ -1277,7 +1316,7 @@ namespace si
         {
             if (!p.active)
                 continue;
-            p.pos.y += POWERUP_FALL_SPEED * dt;
+            p.pos.y += POWERUP_FALL_SPEED * SpeedScale() * dt;
             if (p.pos.y > BOTTOM_BAR_Y + 10.0f)
             {
                 p.active = false;
@@ -1834,9 +1873,14 @@ namespace si
             }
         }
 
-        std::string levelText = TextFormat("LEVEL %02d", currentLevel);
-        Vector2 lv = MeasureRetro(levelText.c_str(), 28.0f);
-        DrawRetro(levelText.c_str(), FIELD_X + FIELD_W - 25 - lv.x, (float)(BOTTOM_BAR_Y + 12), 28.0f, yellow);
+        std::string levelText = hiddenLoop > 0
+                                    ? TextFormat("LOOP %d  LV %02d", hiddenLoop, currentLevel)
+                                    : TextFormat("LEVEL %02d", currentLevel);
+        float levelSize = hiddenLoop > 0 ? 24.0f : 28.0f;
+        Vector2 lv = MeasureRetro(levelText.c_str(), levelSize);
+        DrawRetro(levelText.c_str(), FIELD_X + FIELD_W - 25 - lv.x,
+                  (float)(BOTTOM_BAR_Y + 12 + (hiddenLoop > 0 ? 2.0f : 0.0f)), levelSize,
+                  hiddenLoop > 0 ? cyan : yellow);
     }
 
     void Game::DrawWorld()
@@ -2006,11 +2050,14 @@ namespace si
             DrawShip(36.0f, 418.0f, 2.5f, ships[0].color);
             DrawText(ships[0].name.c_str(), 82, 422, 20, WHITE);
 
-            if (currentLevel > MAX_LEVEL)
-                DrawText("HIDDEN LEVEL", 36, 468, 18, cyan);
+            if (hiddenLoop > 0)
+                DrawText(TextFormat("HIDDEN LOOP %d - LV %d", hiddenLoop, currentLevel), 36, 468, 18, cyan);
             else
                 DrawText(TextFormat("Level %d of %d", currentLevel, MAX_LEVEL), 36, 468, 18, LIGHTGRAY);
-            DrawText(cfg->name, 36, 494, 16, GRAY);
+            if (hiddenLoop > 0)
+                DrawText(TextFormat("%s  x%.2f", cfg->name, SpeedScale()), 36, 494, 16, GRAY);
+            else
+                DrawText(cfg->name, 36, 494, 16, GRAY);
             if (ScoreMultiplier() > 1)
                 DrawText(TextFormat("x%d score bonus!", ScoreMultiplier()), 36, 522, 16, yellow);
             return;
@@ -2028,11 +2075,14 @@ namespace si
         DrawShip(36.0f, 448.0f, 2.5f, ships[1].color);
         DrawText(ships[1].name.c_str(), 82, 451, 18, ships[1].active ? WHITE : GRAY);
 
-        if (currentLevel > MAX_LEVEL)
-            DrawText("HIDDEN LEVEL", 36, 496, 18, cyan);
+        if (hiddenLoop > 0)
+            DrawText(TextFormat("HIDDEN LOOP %d - LV %d", hiddenLoop, currentLevel), 36, 496, 18, cyan);
         else
             DrawText(TextFormat("Level %d of %d", currentLevel, MAX_LEVEL), 36, 496, 18, LIGHTGRAY);
-        DrawText(cfg->name, 36, 522, 16, GRAY);
+        if (hiddenLoop > 0)
+            DrawText(TextFormat("%s  x%.2f", cfg->name, SpeedScale()), 36, 522, 16, GRAY);
+        else
+            DrawText(cfg->name, 36, 522, 16, GRAY);
         if (ScoreMultiplier() > 1)
             DrawText(TextFormat("x%d score bonus!", ScoreMultiplier()), 36, 548, 16, yellow);
     }
@@ -2232,18 +2282,27 @@ namespace si
     void Game::DrawIntroOverlay()
     {
         DrawRectangle(FIELD_X + 12, 12, 696, 676, Fade(bgGrey, 0.62f));
-        std::string title = (currentLevel > MAX_LEVEL) ? "HIDDEN LEVEL" : TextFormat("LEVEL %02d", currentLevel);
+        std::string title = hiddenLoop > 0 ? TextFormat("HIDDEN LOOP %d", hiddenLoop)
+                                           : TextFormat("LEVEL %02d", currentLevel);
         Vector2 tw = MeasureRetro(title.c_str(), 54.0f);
         DrawRetro(title.c_str(), FIELD_X + (FIELD_W - tw.x) / 2.0f, 286.0f, 54.0f, yellow);
 
-        const char *sub = cfg->bossLevel ? "WARNING: BOSS INCOMING!" : cfg->name;
-        Vector2 sw = MeasureRetro(sub, 26.0f);
-        DrawRetro(sub, FIELD_X + (FIELD_W - sw.x) / 2.0f, 360.0f, 26.0f,
+        std::string sub = cfg->bossLevel
+                              ? std::string("WARNING: BOSS INCOMING!")
+                              : (hiddenLoop > 0
+                                     ? TextFormat("LV %02d - %s", currentLevel, cfg->name)
+                                     : std::string(cfg->name));
+        Vector2 sw = MeasureRetro(sub.c_str(), 26.0f);
+        DrawRetro(sub.c_str(), FIELD_X + (FIELD_W - sw.x) / 2.0f, 360.0f, 26.0f,
                   cfg->bossLevel ? orangeRed : WHITE);
 
-        const char *ready = cfg->bossLevel ? "Brace yourself..." : "Get ready...";
-        Vector2 rw = MeasureRetro(ready, 20.0f);
-        DrawRetro(ready, FIELD_X + (FIELD_W - rw.x) / 2.0f, 404.0f, 20.0f, LIGHTGRAY);
+        std::string ready = cfg->bossLevel
+                                ? std::string("Brace yourself...")
+                                : (hiddenLoop > 0
+                                       ? TextFormat("Speed x%.2f - Get ready...", SpeedScale())
+                                       : std::string("Get ready..."));
+        Vector2 rw = MeasureRetro(ready.c_str(), 20.0f);
+        DrawRetro(ready.c_str(), FIELD_X + (FIELD_W - rw.x) / 2.0f, 404.0f, 20.0f, LIGHTGRAY);
 
         if (coop)
         {

@@ -14,7 +14,7 @@ The web build opens a **Log In** screen that is a pixel-exact copy of the deskto
 - Click **Create Account**, pick a username/password (username: 3-20 letters, numbers or `_`; password: at least 6 characters), and the new account is created and logged in automatically.
 - Taking an existing username shows "That username already exists. Please log in instead."
 - The bottom-left **MUTE / SOUND** button matches the desktop GUI (red **MUTE** when playing, green **SOUND** when muted) and toggles the game music from the login screen too.
-- A small **Log Out (username)** button appears at the top-right while signed in; logging out immediately covers the game with the login screen and reloads smoothly so the starfield/rocket animation keeps its phase without glitching, resetting the game to the main menu.
+- A small **Log Out (username)** button appears at the bottom-right corner of the game canvas (mirroring the bottom-left MUTE button) while signed in, so it never covers the top-right pause buttons or side panels; logging out immediately covers the game with the login screen and reloads smoothly so the starfield/rocket animation keeps its phase without glitching, resetting the game to the main menu.
 - A hidden built-in admin account is seeded automatically (in both local test mode and Firebase mode) and is not shown in the login UI.
 - Games no longer ask for a username: **every game uses your login name automatically**. In local PvP/Co-op the second player is simply called `Player 2`.
 
@@ -132,6 +132,15 @@ Choose **Solo** or **Co-op (2 Players)** and pick a ship colour (GREEN, RED, BLU
 
 Destroyed aliens can drop timed power-ups: **2X** damage, **2B** double shot, or **>>** speed boost. When you are down to your last life, a **1UP** capsule drops to give you an extra ship. In levels 4 and 5, once the bunker shields are down, a **SH** shield capsule spawns and grants a temporary force field. Mystery ships are worth 500 points and always drop a power-up.
 
+#### Hidden mode
+
+After clearing level 5, choose **Hidden Mode** to replay the same 5 levels in endless hidden loops:
+
+- Every loop uses the same five level layouts (including the boss), and each loop runs faster: hidden loop 1 is 1.25x speed, loop 2 is 1.50x, and so on up to a 4x cap. Aliens (even on levels 1-2), alien drops, power-up fall speed, enemy fire rate, lasers, the mystery ship and the boss all scale up.
+- Lives are carried over between hidden levels and loops instead of resetting to 3, so the ships you kept from the normal campaign stay with you.
+- Dying in hidden mode still allows up to two respawns with a single life each, then the run ends.
+- The HUD shows the current hidden loop and speed multiplier (for example `HIDDEN LOOP 2 - LV 03`, `x1.50`).
+
 #### Co-op rules
 
 - Both ships share one score; the team entry on the high-score board is stored as `Pilot1 & Pilot2`.
@@ -139,7 +148,7 @@ Destroyed aliens can drop timed power-ups: **2X** damage, **2B** double shot, or
 - If a pilot runs out of lives, a **REV** capsule drops. The surviving pilot can catch it to revive their partner with 1 life (the revived pilot gets a short invulnerability window).
 - More **REV** capsules keep dropping every few seconds while a pilot is down, including in the next level, so the survivor gets repeated chances to catch one.
 - A fallen pilot does **not** come back automatically at the next level; they stay out until a REV capsule is picked up (or a fresh run is started after game over).
-- The level only ends in game over when both pilots are out, or when the aliens reach the bottom. Active pilots get their lives reset to 3 at the start of each new level.
+- The level only ends in game over when both pilots are out, or when the aliens reach the bottom. In the normal campaign active pilots get their lives reset to 3 at the start of each new level; in hidden mode lives carry over between hidden levels and loops without resetting.
 - The game is paused for both pilots with `P` and ended with `Esc`.
 
 | Mode | Key | Action |

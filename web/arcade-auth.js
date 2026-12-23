@@ -577,6 +577,7 @@ async function showSignedIn(user) {
   document.body.classList.remove("auth-locked");
   logoutBtn.hidden = false;
   logoutBtn.textContent = `Log Out (${user.username})`;
+  logoutBtn.title = `Log out ${user.username}`;
   if (canvas) canvas.focus();
   if (window.arcadeLoginScene) window.arcadeLoginScene.hide();
 
