@@ -5,12 +5,13 @@
 #include <map>
 #include <string>
 class SnakeGame {
+public:
+    static std::map<std::string, int> leaderboard_default;
+    static std::map<std::string, int> leaderboard_levels;
 private:
-static std::map<std::string, int> leaderboard_default;
     bool muted_sfx = false;
     Sound sfx_food;
     Sound sfx_collision;
-    static std::map<std::string, int> leaderboard_levels;
     Snake &snake;
     Vector2 food;
     std::vector<Vector2> obstacles;

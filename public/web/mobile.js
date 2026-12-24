@@ -285,7 +285,7 @@
 
     // On-screen touch controls
     '#agTouch {',
-    '  --ag-btn: clamp(46px, 10.5vmin, 62px);',
+    '  --ag-btn: clamp(54px, 12vmin, 74px);',
     '  position: fixed !important; inset: 0 !important; z-index: 9000; pointer-events: none; display: none;',
     '  font-family: monospace; -webkit-user-select: none; user-select: none;',
     '}',
@@ -319,7 +319,7 @@
     '#agTouch .ag-dpad .ag-btn[data-dir="left"] { grid-area: 2 / 1; }',
     '#agTouch .ag-dpad .ag-btn[data-dir="down"] { grid-area: 2 / 2; }',
     '#agTouch .ag-dpad .ag-btn[data-dir="right"] { grid-area: 2 / 3; }',
-    '#agTouch .ag-actions .ag-btn { --ag-btn: clamp(40px, 8.5vmin, 50px); }',
+    '#agTouch .ag-actions .ag-btn { --ag-btn: clamp(40px, 8.5vmin, 52px); }',
     '#agTouch .ag-btn {',
     '  pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;',
     '  width: var(--ag-btn); height: var(--ag-btn); min-width: var(--ag-btn); min-height: var(--ag-btn);',
@@ -336,7 +336,7 @@
     '}',
     '#agTouch .ag-btn .ag-glyph { display: block; pointer-events: none; }',
     '#agTouch .ag-btn .ag-sub { display: block; font-size: calc(var(--ag-btn) * 0.19); font-weight: 400; opacity: 0.86; letter-spacing: 0.4px; pointer-events: none; }',
-    '#agTouch .ag-btn.ag-fire { border-color: rgba(255,190,90,0.85); background: rgba(100,45,0,0.5); color: #ffd18a; font-size: calc(var(--ag-btn) * 0.28); }',
+    '#agTouch .ag-btn.ag-fire { border-color: rgba(255,190,90,0.85); background: rgba(100,45,0,0.5); color: #ffd18a; font-size: calc(var(--ag-btn) * 0.28); min-width: calc(var(--ag-btn) * 1.55); width: auto; padding: 0 10px; }',
     '#agTouch .ag-btn.is-down { opacity: 1; background: rgba(50,150,200,0.88); border-color: #fff; transform: scale(0.95); }',
     '#agTouch .ag-btn.ag-fire.is-down { background: rgba(255,161,0,0.88); border-color: #fff; color: #111; }',
     '#agTouch .ag-actions .ag-btn .ag-glyph { font-size: calc(var(--ag-btn) * 0.36); }',
@@ -397,6 +397,8 @@
   function releaseButton(entry) {
     if (!entry || !entry.active) return;
     entry.active = false;
+    entry.toggledOn = false;
+    if (entry.intervalId) { try { clearInterval(entry.intervalId); } catch (_) {} entry.intervalId = null; }
     entry.el.classList.remove('is-down');
     dispatchKey(entry.def, 'keyup');
     for (var i = heldButtons.length - 1; i >= 0; i--) {
@@ -420,10 +422,29 @@
       entry.active = false;
       entry.toggledOn = false;
       entry.pointerId = null;
+      if (entry.intervalId) { try { clearInterval(entry.intervalId); } catch (_) {} entry.intervalId = null; }
       entry.el.classList.remove('is-down');
       dispatchKey(entry.def, 'keyup');
       for (var i = heldButtons.length - 1; i >= 0; i--) {
         if (heldButtons[i] === entry) heldButtons.splice(i, 1);
+      }
+    }
+
+    function toggleAutoFire() {
+      if (entry.toggledOn) {
+        doRelease();
+      } else {
+        entry.toggledOn = true;
+        entry.active = true;
+        button.classList.add('is-down');
+        heldButtons.push(entry);
+        dispatchKey(keyDef, 'keydown');
+        // Repeat keydown while active so auto-fire keeps working even if focus
+        // changes or manual fire releases the same key.
+        entry.intervalId = setInterval(function () {
+          if (!entry.active || !entry.toggledOn) return;
+          dispatchKey(keyDef, 'keydown');
+        }, 120);
       }
     }
 
@@ -432,19 +453,10 @@
       event.preventDefault();
       event.stopPropagation();
 
-      // Auto-fire toggle: tap once to hold key down, tap again to release.
+      // Auto-fire toggle: latch on tap end/click to avoid double-toggle.
       if (entry.toggleHold) {
-        if (entry.toggledOn) {
-          doRelease();
-        } else {
-          entry.toggledOn = true;
-          entry.active = true;
-          entry.pointerId = event.pointerId;
-          pressedAt = Date.now();
-          button.classList.add('is-down');
-          heldButtons.push(entry);
-          dispatchKey(keyDef, 'keydown');
-        }
+        entry.pointerId = event.pointerId;
+        try { button.setPointerCapture(event.pointerId); } catch (_) {}
         return;
       }
 
@@ -459,7 +471,16 @@
     });
 
     function up(event) {
-      if (entry.toggleHold) return; // latched until tapped again
+      if (entry.toggleHold) {
+        if (event && entry.pointerId != null && event.pointerId !== undefined && event.pointerId !== entry.pointerId) return;
+        if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        toggleAutoFire();
+        entry.pointerId = null;
+        return;
+      }
       if (!entry.active) return;
       if (event && entry.pointerId != null && event.pointerId !== entry.pointerId) return;
       if (event) {
@@ -476,8 +497,14 @@
     }
 
     button.addEventListener('pointerup', up);
-    button.addEventListener('pointercancel', up);
-    button.addEventListener('lostpointercapture', up);
+    button.addEventListener('pointercancel', function (event) {
+      if (entry.toggleHold) { entry.pointerId = null; return; }
+      up(event);
+    });
+    button.addEventListener('lostpointercapture', function (event) {
+      if (entry.toggleHold) return;
+      up(event);
+    });
     button.addEventListener('contextmenu', function (event) { event.preventDefault(); });
     button.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); });
     // Keep keyboard focus away from the game canvas / login fields.

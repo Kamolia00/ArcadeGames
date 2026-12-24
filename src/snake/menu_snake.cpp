@@ -1,8 +1,38 @@
 #include <snake/menu_snake.h>
 #include "mobile_context.h"
 #include <string>
+#include <vector>
+#include <algorithm>
 #include "ui/button_helpers.h"
 #include "web_leaderboard.h"
+#include "snake/snake_game.h"
+
+static void DrawSnakeLeaderboardPreview()
+{
+    web_lb::Merge("snake_default", SnakeGame::leaderboard_default);
+    web_lb::Merge("snake_levels", SnakeGame::leaderboard_levels);
+
+    auto drawBoard = [](const char *title, const std::map<std::string, int> &board, int x, int y, Color titleColor) {
+        DrawText(title, x, y, 20, titleColor);
+        std::vector<std::pair<std::string, int>> entries(board.begin(), board.end());
+        std::sort(entries.begin(), entries.end(), [](const auto &a, const auto &b) { return b.second < a.second; });
+        int top = std::min((int)entries.size(), 5);
+        if (top == 0)
+        {
+            DrawText("No scores yet", x, y + 28, 16, LIGHTGRAY);
+            return;
+        }
+        for (int i = 0; i < top; i++)
+        {
+            std::string name = entries[i].first;
+            if (name.size() > 12) name = name.substr(0, 11) + "~";
+            DrawText(TextFormat("%d. %s - %d", i + 1, name.c_str(), entries[i].second), x, y + 28 + i * 24, 16, WHITE);
+        }
+    };
+
+    drawBoard("FREE FOR ALL", SnakeGame::leaderboard_default, 70, 260, GOLD);
+    drawBoard("LEVEL MODE", SnakeGame::leaderboard_levels, 940, 260, GOLD);
+}
 
 int showmenu_snake()
 {
@@ -36,6 +66,7 @@ int showmenu_snake()
         menu_ui::DrawMenuButton(lvl_btn, "Level based mode", 25);
         menu_ui::DrawMenuButton(back_btn, "Back", 25);
         menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
+        DrawSnakeLeaderboardPreview();
         menu_ui::DrawMenuHint("Free for all: chase a high score   Level based: clear 3 levels", 530);
         EndDrawing();
     }
