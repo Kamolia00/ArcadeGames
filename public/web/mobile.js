@@ -289,7 +289,7 @@
 
     // On-screen touch controls
     '#agTouch {',
-    '  --ag-btn: clamp(54px, 12vmin, 74px);',
+    '  --ag-btn: clamp(60px, 13.5vmin, 84px);',
     '  position: fixed !important; inset: 0 !important; z-index: 9000; pointer-events: none; display: none;',
     '  font-family: monospace; -webkit-user-select: none; user-select: none;',
     '}',
@@ -323,7 +323,9 @@
     '#agTouch .ag-dpad .ag-btn[data-dir="left"] { grid-area: 2 / 1; }',
     '#agTouch .ag-dpad .ag-btn[data-dir="down"] { grid-area: 2 / 2; }',
     '#agTouch .ag-dpad .ag-btn[data-dir="right"] { grid-area: 2 / 3; }',
-    '#agTouch .ag-actions .ag-btn { --ag-btn: clamp(40px, 8.5vmin, 52px); }',
+    '#agTouch .ag-actions .ag-btn { --ag-btn: clamp(42px, 9vmin, 54px); }',
+    '#agTouch .ag-dpad, #agTouch .ag-ship-move, #agTouch .ag-stack { --ag-btn: clamp(64px, 14.5vmin, 90px); }',
+    '#agTouch .ag-dpad .ag-btn, #agTouch .ag-ship-move .ag-btn, #agTouch .ag-stack .ag-btn { --ag-btn: clamp(64px, 14.5vmin, 90px); }',
     '#agTouch .ag-btn {',
     '  pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;',
     '  width: var(--ag-btn); height: var(--ag-btn); min-width: var(--ag-btn); min-height: var(--ag-btn);',
