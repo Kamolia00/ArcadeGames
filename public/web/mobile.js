@@ -51,6 +51,8 @@
     enter: { key: 'Enter', code: 'Enter', keyCode: 13 },
     escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
     backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
+    f: { key: 'f', code: 'KeyF', keyCode: 70 },
+    l: { key: 'l', code: 'KeyL', keyCode: 76 },
     '1': { key: '1', code: 'Digit1', keyCode: 49 },
     '2': { key: '2', code: 'Digit2', keyCode: 50 },
     '3': { key: '3', code: 'Digit3', keyCode: 51 },
@@ -140,7 +142,7 @@
         { key: 'd', label: '\u25b6', sub: 'D', aria: 'Right' }
       ] },
       { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL.concat([
-        { key: '__auto_w__', label: 'AUTO', sub: 'FIRE', aria: 'Auto fire', toggle: 'hold', holdKey: 'w' }
+        { key: 'f', label: 'AUTO', sub: 'FIRE', aria: 'Auto fire' }
       ]) }
     ],
     // Co-op: P1 left, P2 right. No P2 controls shown in solo (separate context).
@@ -156,8 +158,8 @@
         { key: 'right', label: '\u25b6', sub: '\u2192', aria: 'Player 2 right' }
       ] },
       { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL.concat([
-        { key: '__auto_w__', label: 'AUTO', sub: 'P1', aria: 'Auto fire P1', toggle: 'hold', holdKey: 'w' },
-        { key: '__auto_up__', label: 'AUTO', sub: 'P2', aria: 'Auto fire P2', toggle: 'hold', holdKey: 'up' }
+        { key: 'f', label: 'AUTO', sub: 'P1', aria: 'Auto fire P1' },
+        { key: 'l', label: 'AUTO', sub: 'P2', aria: 'Auto fire P2' }
       ]) }
     ]
   };

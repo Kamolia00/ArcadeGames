@@ -254,6 +254,7 @@ namespace si
         float endTimer;
         float hitFlashScreen;
         bool paused;
+        bool autoFire[MAX_PLAYERS];
         float reviveSpawnTimer;
 
         void LoadAssets();

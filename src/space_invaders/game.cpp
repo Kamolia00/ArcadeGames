@@ -258,6 +258,7 @@ namespace si
     {
         for (int i = 0; i < MAX_PLAYERS; i++)
         {
+            autoFire[i] = false;
             Ship &s = ships[i];
             if (i == 0)
             {
@@ -697,6 +698,10 @@ namespace si
             UpdateGameMusic();
 
             bool togglePause = IsKeyPressed(KEY_P);
+            if (IsKeyPressed(KEY_F))
+                autoFire[0] = !autoFire[0];
+            if (coop && IsKeyPressed(KEY_L))
+                autoFire[1] = !autoFire[1];
             if (IsKeyPressed(KEY_ESCAPE))
             {
                 outcome = LevelOutcome::ExitToMenu;
@@ -914,7 +919,7 @@ namespace si
             if (s.fireCooldown > 0.0f)
                 s.fireCooldown -= dt;
 
-            if (fire && s.fireCooldown <= 0.0f)
+            if ((fire || autoFire[p]) && s.fireCooldown <= 0.0f)
                 FirePlayerLaser(p);
         }
     }
@@ -1850,6 +1855,7 @@ namespace si
             const Ship &s = ships[0];
             for (int i = 0; i < s.lives; i++)
                 DrawShip((float)(FIELD_X + 25 + i * 44), (float)(BOTTOM_BAR_Y + 16), 3.0f, s.color);
+            DrawRetro(autoFire[0] ? "AUTO: ON (F)" : "AUTO: OFF (F)", (float)(FIELD_X + 220), (float)(BOTTOM_BAR_Y + 24), 16.0f, autoFire[0] ? LIME : GRAY);
         }
         else
         {
@@ -1872,6 +1878,8 @@ namespace si
                 }
                 x += 24.0f;
             }
+            DrawRetro(autoFire[0] ? "P1 AUTO:ON" : "P1 AUTO:OFF", (float)(FIELD_X + 430), (float)(BOTTOM_BAR_Y + 10), 14.0f, autoFire[0] ? LIME : GRAY);
+            DrawRetro(autoFire[1] ? "P2 AUTO:ON" : "P2 AUTO:OFF", (float)(FIELD_X + 430), (float)(BOTTOM_BAR_Y + 30), 14.0f, autoFire[1] ? LIME : GRAY);
         }
 
         std::string levelText = hiddenLoop > 0

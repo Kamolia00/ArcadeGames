@@ -30,12 +30,13 @@ Music bgm;
 
 void SyncMuteState()
 {
-    // Master volume is the single source of truth for mute. This silences every
-    // raylib audio source (menu music, tetris music, and all SFX) which is also
-    // the most reliable fix for mobile browsers where one stream could otherwise
-    // stay audible. Individual screens still pause/resume their own music as a
-    // lightweight fallback, but they must never resume while mutedBGm is true.
-    SetMasterVolume(mutedBGm ? 0.0f : 1.0f);
+    // Mute controls MUSIC only (SFX has separate mute controls in-game).
+    // Do not touch master volume or SFX sounds here.
+    // Do not resume bgm here because some screens (Tetris) intentionally keep
+    // bgm paused while their own music plays; those screens resume/pause bgm in
+    // their own loops when appropriate.
+    if (mutedBGm && IsAudioDeviceReady() && IsMusicValid(bgm))
+        PauseMusicStream(bgm);
 }
 
 void ToggleMute()
