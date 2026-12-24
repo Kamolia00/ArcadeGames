@@ -2,8 +2,7 @@
 
 A collection of classic arcade games built with C++ and [raylib](https://www.raylib.com/). Includes Tic-Tac-Toe (XO), Connect 4, Snake, Pong, Tetris, and Space Invaders — each playable via a GUI with player-vs-player and player-vs-AI modes (Tetris and Space Invaders are single-player with high scores).
 
-🌐 **Play it online (Vercel):** [https://arcadegamesbykamolia.vercel.app/](https://arcadegamesbykamolia.vercel.app/)
-🪞 **GitHub Pages mirror:** [https://kamolia00.github.io/ArcadeGamesByKamolia/](https://kamolia00.github.io/ArcadeGamesByKamolia/)
+🌐 **Play it online:** [https://arcade-games-black.vercel.app/](https://arcade-games-black.vercel.app/)
 
 ## Login (web build)
 
@@ -27,7 +26,7 @@ The hosted build is already wired to Firebase project **`arcadegames-c6e07`**:
 
 - `web/firebase-config.js` contains the real Web app config (the login screen shows **FIREBASE CONNECTED**).
 - **Authentication -> Sign-in method**: **Email/Password** is enabled; no email verification is used.
-- **Authorized domains** include `arcadegamesbykamolia.vercel.app`, `arcade-games-black.vercel.app`, `kamolia00.github.io` and `localhost`, so Vercel, GitHub Pages and local testing can use Firebase Auth.
+- **Authorized domains** include `arcade-games-black.vercel.app` (live site) and `localhost`, so Vercel and local testing can use Firebase Auth.
 - **Cloud Firestore** default database is in `me-central1` (Doha) with `firebase/firestore.rules` deployed.
 - `firebase/.firebaserc` selects `arcadegames-c6e07`, so future rules deploys can run from the `firebase/` folder with `firebase deploy --only firestore:rules`.
 
@@ -208,12 +207,11 @@ After clearing level 5, choose **Hidden Mode** to replay the same 5 levels in en
 
 ## Hosting
 
-The web build is a static site served from the root of the `web` branch. Neither host compiles C++: both only serve the committed build files (`index.html`, `index.js`, `index.wasm`, `index.data`) plus `web/`.
+The web build is a static site on **Vercel**, served from the root of the `web` branch. Vercel does not compile C++: it only serves the committed build files (`index.html`, `index.js`, `index.wasm`, `index.data`) plus `web/`.
 
 | Host | URL | Notes |
 |------|-----|-------|
-| **Vercel (primary)** | <https://arcadegamesbykamolia.vercel.app/> | Project `kamolia00/arcadegamesbykamolia`, production branch `web`, root `./`, no build command. `vercel.json` sets the WASM MIME type and cache/security headers. |
-| **GitHub Pages (mirror)** | <https://kamolia00.github.io/ArcadeGamesByKamolia/> | Built automatically from the `web` branch root. |
+| **Vercel** | <https://arcade-games-black.vercel.app/> | Deployed automatically from the `web` branch. Project root `./`, no build command. `vercel.json` sets the WASM MIME type and cache/security headers. |
 
 To publish a game change:
 
@@ -224,7 +222,7 @@ git commit -m "describe change"
 git push origin web
 ```
 
-Both hosts pick up the new files from that push.
+Vercel picks up the new files from that push. (GitHub Pages is disabled; Vercel is the only host.)
 
 ## Project Structure
 
