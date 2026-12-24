@@ -32,7 +32,8 @@
     6: 'tetris',
     7: 'space_menu',
     8: 'space_solo',
-    9: 'space_coop'
+    9: 'space_coop',
+    10: 'pong_score'
   };
 
   // Key definitions sent as synthetic KeyboardEvents. Emscripten's GLFW
@@ -104,8 +105,7 @@
         { key: 'w', label: '\u25b2', sub: 'W', aria: 'Paddle up' },
         { key: 's', label: '\u25bc', sub: 'S', aria: 'Paddle down' }
       ] },
-      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL },
-      PONG_NUMPAD
+      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL }
     ],
     pong_pvp: [
       { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
@@ -116,8 +116,14 @@
         { key: 'up', label: '\u25b2', sub: '\u2191', aria: 'Player 2 up' },
         { key: 'down', label: '\u25bc', sub: '\u2193', aria: 'Player 2 down' }
       ] },
-      { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL },
-      PONG_NUMPAD
+      { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL }
+    ],
+    // Pong score entry: only the numeric keypad + back/confirm.
+    pong_score: [
+      PONG_NUMPAD,
+      { id: 'actions', pos: 'br', buttons: [
+        { key: 'escape', label: 'ESC', aria: 'Back' }
+      ] }
     ],
     // Space Invaders menu/setup screens: only confirm/back.
     space_menu: [

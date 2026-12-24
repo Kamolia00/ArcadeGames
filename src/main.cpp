@@ -570,6 +570,7 @@ int main()
                         else
                         {
                             int r = setThreshold_pong();
+                            setMobileContext(MOBILE_CTX_PONG_PVP);
                             if (r != -1)
                             {
                                 t = r;
@@ -631,6 +632,7 @@ int main()
                         else
                         {
                             int r = setThreshold_pong();
+                            setMobileContext(MOBILE_CTX_PONG_AI);
                             if (r != -1)
                             {
                                 t = r;

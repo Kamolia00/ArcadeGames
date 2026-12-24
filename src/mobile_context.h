@@ -15,7 +15,8 @@ enum MobileContextId
     MOBILE_CTX_TETRIS = 6,
     MOBILE_CTX_SPACE_MENU = 7,
     MOBILE_CTX_SPACE_SOLO = 8,
-    MOBILE_CTX_SPACE_COOP = 9
+    MOBILE_CTX_SPACE_COOP = 9,
+    MOBILE_CTX_PONG_SCORE = 10
 };
 
 void setMobileContext(int context);

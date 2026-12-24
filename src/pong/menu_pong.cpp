@@ -269,6 +269,7 @@ bool getPlayerColor_pong(Player &p)
 
 int setThreshold_pong()
 {
+    setMobileContext(MOBILE_CTX_PONG_SCORE);
     std::string input = "";
     std::string error = "";
     Rectangle back_btn = {490, 470, 300, 60};

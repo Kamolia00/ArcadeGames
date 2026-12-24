@@ -157,6 +157,7 @@ namespace si
             while (!WindowShouldClose())
             {
                 UpdateSpaceMusic();
+                MergeSpaceLeaderboards();
 
                 if (IsKeyPressed(KEY_ESCAPE))
                     return 0;
@@ -194,6 +195,8 @@ namespace si
                 menu_ui::DrawMenuButton(coopBtn, "Co-op (2 Players)", 25);
                 menu_ui::DrawMenuButton(backBtn, "Back", 25);
                 menu_ui::DrawMenuButton(mute_btn, mutedBGm ? "SOUND" : "MUTE", 20, mutedBGm ? GREEN : RED);
+
+                DrawLeaderboard(60, 330, 24, 18);
 
                 const char *hint = "Esc = Back";
                 int hw = MeasureText(hint, 18);
