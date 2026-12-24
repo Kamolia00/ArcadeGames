@@ -247,6 +247,8 @@
     'body.ag-touch #authMessage.is-warn { color: #ffb95a !important; }',
     'body.ag-touch #authHintKeys { display: none !important; }',
     'body.ag-touch #authHintMode { order: 5; color: #8a8a9a !important; font: 11px/1.4 monospace !important; }',
+    'body.ag-touch #authLinks { position: static !important; order: 6; display: flex !important; justify-content: center; gap: 10px; font: 12px/1.3 monospace !important; margin-top: 4px; }',
+    'body.ag-touch #authLinks .auth-link { color: #9ad7ff !important; }',
     'body.ag-touch #authForm {',
     '  order: 3; position: static !important; display: grid !important; grid-template-columns: 1fr 1fr !important;',
     '  gap: 9px !important; width: 100% !important; margin: 0 !important; padding: 0 !important;',

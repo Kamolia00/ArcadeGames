@@ -143,6 +143,29 @@
         }
         #logoutBtn:hover:not(:disabled) { background: #3296c8; color: #fff; }
         #logoutBtn:disabled { opacity: 0.6; cursor: default; }
+
+        #authLinks {
+            position: absolute; left: 0; right: 0; top: 676px;
+            display: flex; justify-content: center; align-items: center; gap: 10px;
+            font: 16px/1.2 monospace; z-index: 5; pointer-events: auto;
+        }
+        .auth-link, .site-link {
+            color: #9ad7ff; text-decoration: none; border-bottom: 1px solid rgba(154,215,255,0.35);
+            pointer-events: auto;
+        }
+        .auth-link:hover, .site-link:hover { color: #ffffff; border-bottom-color: #ffffff; }
+        .auth-links-sep, .site-links-sep { color: #6f8fb3; }
+
+        #siteLinks {
+            position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%);
+            z-index: 900; display: none; gap: 10px; align-items: center;
+            font: 12px/1.2 monospace; padding: 4px 10px;
+            background: rgba(0, 10, 30, 0.55); border: 1px solid rgba(50,150,200,0.35);
+            border-radius: 4px; pointer-events: auto;
+        }
+        body:not(.auth-locked) #siteLinks { display: inline-flex; }
+        body.auth-locked #siteLinks { display: none !important; }
+        body.ag-touch #siteLinks { display: none !important; }
     </style>
 </head>
 
@@ -173,10 +196,20 @@
         <div id="authMessage" role="alert" aria-live="polite"></div>
         <div id="authHintKeys" class="auth-sr">Tab = switch field   Enter = submit</div>
         <div id="authHintMode" class="auth-sr">Local test mode - accounts stay in this browser. Games use your login name automatically.</div>
+        <div id="authLinks" aria-label="Project links">
+            <a id="contactUsLink" class="auth-link" href="mailto:kamalrashad56@gmail.com">Contact Us</a>
+            <span class="auth-links-sep" aria-hidden="true">|</span>
+            <a id="supportUsLink" class="auth-link" href="https://github.com/Kamolia00/ArcadeGamesByKamolia" target="_blank" rel="noopener noreferrer">Support Us on GitHub</a>
+        </div>
     </div>
     <div id="authBackendBadge" hidden></div>
 </div>
 <button id="logoutBtn" type="button" hidden>Log Out</button>
+<div id="siteLinks" aria-label="Project links">
+    <a class="site-link" href="mailto:kamalrashad56@gmail.com">Contact Us</a>
+    <span class="site-links-sep" aria-hidden="true">|</span>
+    <a class="site-link" href="https://github.com/Kamolia00/ArcadeGamesByKamolia" target="_blank" rel="noopener noreferrer">Support Us (GitHub)</a>
+</div>
 
 <script>
     var canvas = document.getElementById('canvas');
