@@ -1,5 +1,5 @@
 @echo off
-title ArcadeGames Web Build
+title ArcadeGamesByKamolia Web Build
 
 cd /d "%~dp0.."
 call D:\emsdk\emsdk_env.bat
@@ -11,7 +11,7 @@ echo ==========================
 echo.
 
 D:\emsdk\upstream\emscripten\emcc.exe ^
--o index.html ^
+-o public/index.html ^
 src/main.cpp ^
 "src/xo/xo.cpp" ^
 "src/xo/menuXo.cpp" ^
@@ -50,7 +50,7 @@ src/main.cpp ^
 -s STACK_SIZE=1048576 ^
 -s FORCE_FILESYSTEM=1 ^
 --preload-file assets ^
---shell-file web/shell.html ^
+--shell-file public/web/shell.html ^
 C:/raylib/raylib/src/libraylib.web.a ^
 -DPLATFORM_WEB ^
 -s "EXPORTED_FUNCTIONS=[\"_free\",\"_malloc\",\"_main\"]" ^
@@ -69,6 +69,6 @@ echo.
 
 start http://localhost:8000
 
-python -m http.server 8000
+python -m http.server 8000 --directory public
 
 pause

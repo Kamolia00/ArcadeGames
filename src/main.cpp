@@ -135,7 +135,7 @@ int main()
         starSpeed[i] = 0.5f + (rand() % 20) / 10.0f;
         starSize[i] = 1.0f + (rand() % 3);
     }
-    InitWindow(1280, 720, "Arcade");
+    InitWindow(1280, 720, "ArcadeGamesByKamolia");
     SetExitKey(KEY_NULL);
     InitAudioDevice();
     SetTargetFPS(60);

@@ -3,6 +3,7 @@
 A collection of classic arcade games built with C++ and [raylib](https://www.raylib.com/). Includes Tic-Tac-Toe (XO), Connect 4, Snake, Pong, Tetris, and Space Invaders — each playable via a GUI with player-vs-player and player-vs-AI modes (Tetris and Space Invaders are single-player with high scores).
 
 🌐 **Play it online:** [https://arcade-games-black.vercel.app/](https://arcade-games-black.vercel.app/)
+💾 **Windows desktop build:** download `ArcadeGames-Windows.zip` from [GitHub Releases](https://github.com/Kamolia00/ArcadeGamesByKamolia/releases).
 
 ## Login (web build)
 
@@ -24,7 +25,7 @@ The web login uses one Firebase project: **Firebase Authentication** for usernam
 
 The hosted build is already wired to Firebase project **`arcadegames-c6e07`**:
 
-- `web/firebase-config.js` contains the real Web app config (the login screen shows **FIREBASE CONNECTED**).
+- `public/web/firebase-config.js` contains the real Web app config (the login screen shows **FIREBASE CONNECTED**).
 - **Authentication -> Sign-in method**: **Email/Password** is enabled; no email verification is used.
 - **Authorized domains** include `arcade-games-black.vercel.app` (live site) and `localhost`, so Vercel and local testing can use Firebase Auth.
 - **Cloud Firestore** default database is in `me-central1` (Doha) with `firebase/firestore.rules` deployed.
@@ -33,7 +34,7 @@ The hosted build is already wired to Firebase project **`arcadegames-c6e07`**:
 To recreate this for a different Firebase project:
 
 1. In the Firebase console create **one project** (Spark/free plan, no card needed) and add a **Web app**.
-2. Copy the Web app config into `web/firebase-config.js`.
+2. Copy the Web app config into `public/web/firebase-config.js`.
 3. **Authentication -> Sign-in method**: enable **Email/Password** only. Do not enable email verification.
 4. **Firestore Database**: create the default database in production mode.
 5. Publish the security rules from `firebase/firestore.rules` (paste them in **Firestore -> Rules**, or edit `firebase/.firebaserc`, then run `firebase deploy --only firestore:rules` from the `firebase/` folder).
@@ -59,7 +60,7 @@ leaderboards/{gameKey}/entries/{uid}
 
 ### Local test mode (no Firebase needed)
 
-While `web/firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The footer hint says **"Local test mode - accounts stay in this browser. Games use your login name automatically."** (the mode badge stays hidden). The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
+While `public/web/firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The footer hint says **"Local test mode - accounts stay in this browser. Games use your login name automatically."** (the mode badge stays hidden). The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
 
 ### Leaderboards
 
@@ -68,7 +69,7 @@ Each web game board is one shared leaderboard for **all signed-in players**: eve
 - The full board is loaded before the login overlay closes (and refreshed in the background), so games show all players' scores from the first frame. Open leaderboard screens also redraw live when another player's score arrives.
 - Login sessions are kept per browser tab/device session (they survive reloads in that tab), so two tabs in the same browser can stay logged in as two different accounts.
 - Scores survive page reloads and are stored in Firestore, so every account sees the same leaderboard from any browser or device.
-- **Firebase mode** (the live site) shares one board across every browser and device. In **local test mode** (only when `web/firebase-config.js` has placeholders) the board is shared by every account created in that same browser profile.
+- **Firebase mode** (the live site) shares one board across every browser and device. In **local test mode** (only when `public/web/firebase-config.js` has placeholders) the board is shared by every account created in that same browser profile.
 
 | Board key | Game / mode |
 |-----------|-------------|
@@ -207,29 +208,34 @@ After clearing level 5, choose **Hidden Mode** to replay the same 5 levels in en
 
 ## Hosting
 
-The web build is a static site on **Vercel**, served from the root of the `web` branch. Vercel does not compile C++: it only serves the committed build files (`index.html`, `index.js`, `index.wasm`, `index.data`) plus `web/`.
+The web build is a static site on **Vercel**, served from the `public/` folder of the `web` branch. Vercel does not compile C++: it only serves the committed build files (`public/index.html`, `public/index.js`, `public/index.wasm`, `public/index.data` and `public/web/`).
 
 | Host | URL | Notes |
 |------|-----|-------|
-| **Vercel** | <https://arcade-games-black.vercel.app/> | Deployed automatically from the `web` branch. Project root `./`, no build command. `vercel.json` sets the WASM MIME type and cache/security headers. |
+| **Vercel** | <https://arcade-games-black.vercel.app/> | Deployed automatically from the `web` branch. `vercel.json` sets `outputDirectory` to `public` plus the WASM MIME type and cache/security headers. |
 
 To publish a game change:
 
 ```bash
 scripts\build_web.bat
-git add index.html index.js index.wasm index.data src web
+git add public src
 git commit -m "describe change"
 git push origin web
 ```
 
-Vercel picks up the new files from that push. (GitHub Pages is disabled; Vercel is the only host.)
+`scripts\build_web.bat` writes the WebAssembly bundle into `public/`, and Vercel picks up the new files from the push. (GitHub Pages is disabled; Vercel is the only host.) The desktop `dist/` folder is local-only and git-ignored — release zips are attached to GitHub Releases instead.
 
 ## Project Structure
 
 ```text
 ArcadeGamesByKamolia/
-|-- index.html, index.js, index.wasm, index.data  # Built web (WebAssembly) bundle (root)
-|-- vercel.json              # Vercel static hosting headers
+|-- public/                  # Deployed static site (Vercel serves this folder)
+|   |-- index.html, index.js, index.wasm, index.data  # Built web (WebAssembly) bundle
+|   `-- web/                 # Browser shell and login/account frontend
+|       |-- shell.html       # HTML shell loaded by Emscripten
+|       |-- arcade-auth.js   # Login overlay, Firebase/local auth and leaderboard API
+|       `-- firebase-config.js  # Real Firebase web config (project arcadegames-c6e07)
+|-- vercel.json              # Serves public/ + WASM MIME type, cache and security headers
 |-- assets/                  # Sprites, fonts, music and sound effects
 |-- src/                     # C++ game source code
 |   |-- main.cpp             # Entry point - main menu and game launcher
@@ -241,10 +247,6 @@ ArcadeGamesByKamolia/
 |   |-- tetris/              # Tetris logic, menus and high scores
 |   |-- ui/                  # Shared menu/button drawing helpers
 |   `-- xo/                  # Tic-Tac-Toe logic and menus
-|-- web/                     # Browser shell and login/account frontend
-|   |-- shell.html           # HTML shell loaded by Emscripten
-|   |-- arcade-auth.js       # Login overlay, Firebase/local auth and leaderboard API
-|   `-- firebase-config.js   # Real Firebase web config (project arcadegames-c6e07)
 |-- firebase/                # Firebase project config and Firestore rules
 |   |-- .firebaserc
 |   |-- firebase.json

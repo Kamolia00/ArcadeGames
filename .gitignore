@@ -1,5 +1,6 @@
 # Local build output and IDE files
 build/
+dist/
 cmake-build-*/
 .idea/
 *.exe
