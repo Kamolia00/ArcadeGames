@@ -123,6 +123,9 @@ namespace si
             float powerTimers[3];
             int lives;
             bool active;
+            int ammo;
+            float reloadTimer; // >0 while reloading
+            bool reloading;
         };
 
         struct Alien
@@ -256,6 +259,8 @@ namespace si
         bool paused;
         bool autoFire[MAX_PLAYERS];
         float reviveSpawnTimer;
+        int combo;
+        float comboTimer;
 
         void LoadAssets();
         void UnloadAssets();

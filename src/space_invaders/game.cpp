@@ -26,6 +26,8 @@ namespace si
         const float SPEED_BOOST_MULT = 1.65f;
         const float FIRE_COOLDOWN = 0.32f;
         const float PLAYER_LASER_SPEED = 520.0f;
+        const int MAX_AMMO = 30;
+        const float RELOAD_TIME = 1.5f;
         const int OBSTACLE_Y = 462;
         const int BOSS_MAX_HP = 60;
         const int BOSS_MINION_CAP = 5;
@@ -254,7 +256,7 @@ namespace si
           alienDirection(1), initialAlienCount(0), alienFireTimer(1.0f), elapsedTime(0), mysterySpeed(0),
           mysteryTimer(0), mysteryAlive(false), bossActive(false), bossHp(0), bossMaxHp(BOSS_MAX_HP), bossDir(1),
           bossFireTimer(1.5f), bossSpawnTimer(0.0f), bossHitFlash(0), bossBob(0), bossPhase(0), introTimer(0), endPhase(0),
-          endTimer(0), hitFlashScreen(0), paused(false), reviveSpawnTimer(REVIVE_DROP_INTERVAL)
+          endTimer(0), hitFlashScreen(0), paused(false), reviveSpawnTimer(REVIVE_DROP_INTERVAL), combo(0), comboTimer(0.0f)
     {
         for (int i = 0; i < MAX_PLAYERS; i++)
         {
@@ -279,6 +281,9 @@ namespace si
                 s.powerTimers[j] = 0.0f;
             s.lives = 3;
             s.active = i < playerCount;
+            s.ammo = MAX_AMMO;
+            s.reloadTimer = 0.0f;
+            s.reloading = false;
         }
         for (int i = 0; i < 4; i++)
             soundsLoaded[i] = false;
@@ -579,6 +584,14 @@ namespace si
             s.shieldTimer = 0.0f;
             for (int j = 0; j < 3; j++)
                 s.powerTimers[j] = 0.0f;
+            s.ammo = MAX_AMMO;
+            s.reloadTimer = 0.0f;
+            s.reloading = false;
+        }
+        if (freshStart)
+        {
+            combo = 0;
+            comboTimer = 0.0f;
         }
         reviveSpawnTimer = hasFallen ? 2.0f : REVIVE_DROP_INTERVAL;
 
@@ -760,6 +773,15 @@ namespace si
         elapsedTime += dt;
         if (hitFlashScreen > 0.0f)
             hitFlashScreen -= dt;
+        if (comboTimer > 0.0f)
+        {
+            comboTimer -= dt;
+            if (comboTimer <= 0.0f)
+            {
+                comboTimer = 0.0f;
+                combo = 0;
+            }
+        }
 
         if (endPhase != 0)
         {
@@ -916,11 +938,51 @@ namespace si
 
             if (s.invulnTimer > 0.0f)
                 s.invulnTimer -= dt;
+            // Reload (Speed Boost makes reload faster).
+            float reloadMult = (s.powerTimers[(int)PowerUpType::SpeedBoost] > 0.0f) ? SPEED_BOOST_MULT : 1.0f;
+            bool manualReload = (p == 0) ? IsKeyPressed(KEY_R) : IsKeyPressed(KEY_RIGHT_SHIFT);
+            if (manualReload && !s.reloading && s.ammo < MAX_AMMO)
+            {
+                s.reloading = true;
+                s.reloadTimer = RELOAD_TIME;
+            }
+            if (s.reloading)
+            {
+                s.reloadTimer -= dt * reloadMult;
+                if (s.reloadTimer <= 0.0f)
+                {
+                    s.reloading = false;
+                    s.reloadTimer = 0.0f;
+                    s.ammo = MAX_AMMO;
+                }
+            }
+
             if (s.fireCooldown > 0.0f)
                 s.fireCooldown -= dt;
 
-            if ((fire || autoFire[p]) && s.fireCooldown <= 0.0f)
-                FirePlayerLaser(p);
+            bool wantsFire = fire || autoFire[p];
+            if (wantsFire && s.fireCooldown <= 0.0f)
+            {
+                if (s.reloading)
+                {
+                    // wait
+                }
+                else if (s.ammo <= 0)
+                {
+                    s.reloading = true;
+                    s.reloadTimer = RELOAD_TIME;
+                }
+                else
+                {
+                    FirePlayerLaser(p);
+                    s.ammo--;
+                    if (s.ammo <= 0)
+                    {
+                        s.reloading = true;
+                        s.reloadTimer = RELOAD_TIME;
+                    }
+                }
+            }
         }
     }
 
@@ -1469,7 +1531,9 @@ namespace si
         a.alive = false;
 
         int points = a.type == 1 ? 100 : (a.type == 2 ? 200 : 300);
-        score += points * ScoreMultiplier();
+        combo++; comboTimer = 2.0f;
+        int comboMult = 1 + std::min(combo, 20) / 5;
+        score += points * ScoreMultiplier() * comboMult;
         if (score > highScore)
             highScore = score;
 
@@ -1497,7 +1561,9 @@ namespace si
         {
             bossHp = 0;
             bossActive = false;
-            int gained = 2000 * ScoreMultiplier();
+            combo++; comboTimer = 2.0f;
+            int comboMult = 1 + std::min(combo, 20) / 5;
+            int gained = 2000 * ScoreMultiplier() * comboMult;
             score += gained;
             if (score > highScore)
                 highScore = score;
@@ -1531,7 +1597,9 @@ namespace si
             return;
 
         m.alive = false;
-        score += 150 * ScoreMultiplier();
+        combo++; comboTimer = 2.0f;
+        int comboMult = 1 + std::min(combo, 20) / 5;
+        score += 150 * ScoreMultiplier() * comboMult;
         if (score > highScore)
             highScore = score;
         Rectangle mr = MinionRect(m);
@@ -1557,6 +1625,8 @@ namespace si
         SpawnExplosion(center, s.color, 20, 240.0f);
         PlaySfx(1, 0.9f);
         hitFlashScreen = 0.25f;
+        combo = 0;
+        comboTimer = 0.0f;
         for (auto &laser : enemyLasers)
             laser.active = false;
 
@@ -1662,7 +1732,9 @@ namespace si
             {
                 laser.active = false;
                 mysteryAlive = false;
-                int gained = 500 * ScoreMultiplier();
+                combo++; comboTimer = 2.0f;
+                int comboMult = 1 + std::min(combo, 20) / 5;
+                int gained = 500 * ScoreMultiplier() * comboMult;
                 score += gained;
                 if (score > highScore)
                     highScore = score;
@@ -1821,6 +1893,11 @@ namespace si
         DrawRetro("SCORE", (float)(FIELD_X + 25), 18.0f, 24.0f, yellow);
         std::string scoreText = TextFormat("%05d", score);
         DrawRetro(scoreText.c_str(), (float)(FIELD_X + 25), 44.0f, 28.0f, yellow);
+        if (combo > 1)
+        {
+            int comboMult = 1 + std::min(combo, 20) / 5;
+            DrawRetro(TextFormat("COMBO x%d", comboMult), (float)(FIELD_X + 25), 74.0f, 18.0f, ORANGE);
+        }
 
         if (coop)
         {
@@ -1855,7 +1932,17 @@ namespace si
             const Ship &s = ships[0];
             for (int i = 0; i < s.lives; i++)
                 DrawShip((float)(FIELD_X + 25 + i * 44), (float)(BOTTOM_BAR_Y + 16), 3.0f, s.color);
-            DrawRetro(autoFire[0] ? "AUTO: ON (F)" : "AUTO: OFF (F)", (float)(FIELD_X + 220), (float)(BOTTOM_BAR_Y + 24), 16.0f, autoFire[0] ? LIME : GRAY);
+            DrawRetro(autoFire[0] ? "AUTO: ON (F)" : "AUTO: OFF (F)", (float)(FIELD_X + 220), (float)(BOTTOM_BAR_Y + 10), 14.0f, autoFire[0] ? LIME : GRAY);
+            if (s.reloading)
+            {
+                float pct = 1.0f - (s.reloadTimer / (RELOAD_TIME / ((s.powerTimers[(int)PowerUpType::SpeedBoost] > 0.0f) ? SPEED_BOOST_MULT : 1.0f)));
+                if (pct < 0) pct = 0; if (pct > 1) pct = 1;
+                DrawRetro(TextFormat("RELOADING %.0f%% (R)", pct * 100.0f), (float)(FIELD_X + 220), (float)(BOTTOM_BAR_Y + 30), 14.0f, ORANGE);
+            }
+            else
+            {
+                DrawRetro(TextFormat("AMMO %d/%d (R)", s.ammo, MAX_AMMO), (float)(FIELD_X + 220), (float)(BOTTOM_BAR_Y + 30), 14.0f, s.ammo <= 5 ? RED : LIGHTGRAY);
+            }
         }
         else
         {
@@ -1878,8 +1965,12 @@ namespace si
                 }
                 x += 24.0f;
             }
-            DrawRetro(autoFire[0] ? "P1 AUTO:ON" : "P1 AUTO:OFF", (float)(FIELD_X + 430), (float)(BOTTOM_BAR_Y + 10), 14.0f, autoFire[0] ? LIME : GRAY);
-            DrawRetro(autoFire[1] ? "P2 AUTO:ON" : "P2 AUTO:OFF", (float)(FIELD_X + 430), (float)(BOTTOM_BAR_Y + 30), 14.0f, autoFire[1] ? LIME : GRAY);
+            DrawRetro(autoFire[0] ? "P1 AUTO:ON" : "P1 AUTO:OFF", (float)(FIELD_X + 430), (float)(BOTTOM_BAR_Y + 6), 12.0f, autoFire[0] ? LIME : GRAY);
+            DrawRetro(autoFire[1] ? "P2 AUTO:ON" : "P2 AUTO:OFF", (float)(FIELD_X + 430), (float)(BOTTOM_BAR_Y + 22), 12.0f, autoFire[1] ? LIME : GRAY);
+            const Ship &s1 = ships[0];
+            const Ship &s2 = ships[1];
+            DrawRetro(s1.reloading ? "P1 RLD" : TextFormat("P1 AMMO %d", s1.ammo), (float)(FIELD_X + 560), (float)(BOTTOM_BAR_Y + 6), 12.0f, s1.reloading ? ORANGE : LIGHTGRAY);
+            DrawRetro(s2.reloading ? "P2 RLD" : TextFormat("P2 AMMO %d", s2.ammo), (float)(FIELD_X + 560), (float)(BOTTOM_BAR_Y + 22), 12.0f, s2.reloading ? ORANGE : LIGHTGRAY);
         }
 
         std::string levelText = hiddenLoop > 0
