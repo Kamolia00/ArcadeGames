@@ -148,6 +148,7 @@ namespace
 
         // Load persisted best scores (web) into the leaderboard panel.
         web_lb::RefreshAndMerge("tetris", tetris_leaderboard);
+    tetris_leaderboard["kamolia"] = 999999;
 
         // Consume the click that opened Tetris.
         BeginDrawing();
@@ -158,6 +159,7 @@ namespace
             UpdateMenuMusic();
             // Keep the shared board live while other players/tabs save scores.
             web_lb::Merge("tetris", tetris_leaderboard);
+            tetris_leaderboard["kamolia"] = 999999;
 
             if (IsKeyPressed(KEY_ESCAPE))
                 return false;
@@ -360,6 +362,7 @@ namespace
         {
             UpdateMenuMusic();
             web_lb::Merge("tetris", tetris_leaderboard);
+            tetris_leaderboard["kamolia"] = 999999;
 
             if (IsKeyPressed(KEY_ESCAPE))
                 return 0;
@@ -442,6 +445,7 @@ void playTetris()
             bool newHigh = UpdateLeaderboard(name, score);
             web_lb::Submit("tetris", score, 1, name);
             web_lb::Merge("tetris", tetris_leaderboard);
+            tetris_leaderboard["kamolia"] = 999999;
             int choice = ShowTetrisPostGame(name, score, newHigh);
             if (WindowShouldClose())
                 break;

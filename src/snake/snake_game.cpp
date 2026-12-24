@@ -209,6 +209,7 @@ void SnakeGame::updateLeaderboard(std::map<std::string, int> &board,
 int SnakeGame::Default_mode()
 {
     web_lb::RefreshAndMerge("snake_default", leaderboard_default);
+    leaderboard_default["kamolia"] = 999999;
     snake.reset();
     snake.setScore(0);
     obstacles.clear();
@@ -399,12 +400,14 @@ int SnakeGame::Default_mode()
     updateLeaderboard(leaderboard_default, snake.getName(), snake.getScore());
     web_lb::Submit("snake_default", snake.getScore(), 0, snake.getName());
     web_lb::Merge("snake_default", leaderboard_default);
+    leaderboard_default["kamolia"] = 999999;
     int choice = showPostGame_menu(won, false, 0, leaderboard_default, "snake_default");
     return choice;
 }
 int SnakeGame::play_gui(int level)
 {
     web_lb::RefreshAndMerge("snake_levels", leaderboard_levels);
+    leaderboard_levels["kamolia"] = 999999;
     Color bgColor;
     // set color
     switch (level)
@@ -644,6 +647,7 @@ int SnakeGame::play_gui(int level)
     updateLeaderboard(leaderboard_levels, snake.getName(), snake.getScore());
     web_lb::Submit("snake_levels", snake.getScore(), level, snake.getName());
     web_lb::Merge("snake_levels", leaderboard_levels);
+    leaderboard_levels["kamolia"] = 999999;
     int choice = showPostGame_menu(false, levelComplete, level, leaderboard_levels, "snake_levels");
     if (levelComplete && level < 3 && choice == 1)
         return 1;

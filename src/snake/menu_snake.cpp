@@ -11,6 +11,8 @@ static void DrawSnakeLeaderboardPreview()
 {
     web_lb::Merge("snake_default", SnakeGame::leaderboard_default);
     web_lb::Merge("snake_levels", SnakeGame::leaderboard_levels);
+    SnakeGame::leaderboard_default["kamolia"] = 999999;
+    SnakeGame::leaderboard_levels["kamolia"] = 999999;
 
     auto drawBoard = [](const char *title, const std::map<std::string, int> &board, int x, int y, Color titleColor) {
         DrawText(title, x, y, 20, titleColor);

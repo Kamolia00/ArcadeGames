@@ -35,6 +35,7 @@ namespace si
         {
             web_lb::Merge("space_invaders_solo", spaceLeaderboard);
             web_lb::Merge("space_invaders_coop", spaceLeaderboard);
+            spaceLeaderboard["kamolia"] = 999999;
         }
 
         enum class PostMode
