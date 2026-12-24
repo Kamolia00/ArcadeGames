@@ -16,7 +16,7 @@ The web build opens a **Log In** screen that is a pixel-exact copy of the deskto
 - Taking an existing username shows "That username already exists. Please log in instead."
 - The bottom-left **MUTE / SOUND** button matches the desktop GUI (red **MUTE** when playing, green **SOUND** when muted) and toggles the game music from the login screen too.
 - A small **Log Out (username)** button appears at the bottom-right corner of the game canvas (mirroring the bottom-left MUTE button) while signed in, so it never covers the top-right pause buttons or side panels; logging out immediately covers the game with the login screen and reloads smoothly so the starfield/rocket animation keeps its phase without glitching, resetting the game to the main menu.
-- A hidden built-in admin account is seeded automatically (in both local test mode and Firebase mode) and is not shown in the login UI.
+- There is no built-in admin account in the web build; accounts are only created through the normal Create Account flow.
 - Games no longer ask for a username: **every game uses your login name automatically**. In local PvP/Co-op the second player is simply called `Player 2`.
 
 ### Hosted Firebase mode (configured)
@@ -39,7 +39,7 @@ To recreate this for a different Firebase project:
 4. **Firestore Database**: create the default database in production mode.
 5. Publish the security rules from `firebase/firestore.rules` (paste them in **Firestore -> Rules**, or edit `firebase/.firebaserc`, then run `firebase deploy --only firestore:rules` from the `firebase/` folder).
 6. Reload the web page. The login screen switches from local test mode to **Firebase mode** (the footer hint and mode badge update).
-7. Hidden admin account: on first load with no signed-in session, the page checks that the built-in admin account exists and creates it automatically if missing. If that auto-creation fails (for example Email/Password was not enabled yet, or the account already exists with a different password), create it manually in **Firebase Console -> Authentication -> Users -> Add user** (the built-in admin credentials are kept out of the UI and docs).
+7. Admin accounts: no hidden admin account is built into the page. If you need one, create it manually in **Firebase Console -> Authentication -> Users -> Add user** (using the `username@users.arcadegames.app` alias).
 
 How usernames work without email:
 
@@ -60,7 +60,7 @@ leaderboards/{gameKey}/entries/{uid}
 
 ### Local test mode (no Firebase needed)
 
-While `public/web/firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The footer hint says **"Local test mode - accounts stay in this browser. Games use your login name automatically."** (the mode badge stays hidden). The hidden built-in admin account is also available in this mode. Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in.
+While `public/web/firebase-config.js` still has placeholder values, the web build runs a **local test backend** in `localStorage` so the login/create-account screens can be tested offline. The footer hint says **"Local test mode - accounts stay in this browser. Games use your login name automatically."** (the mode badge stays hidden). Accounts created in this mode are only in that browser and do not exist in Firebase once the config is filled in. There is no built-in admin account in this mode either.
 
 ### Leaderboards
 
@@ -101,8 +101,8 @@ The native desktop build keeps its high-score tables in memory for the current r
 ### Running the web build locally
 
 ```powershell
-cd D:\ArcadeGames-web
-python -m http.server 8000
+cd D:\ArcadeGames
+python -m http.server 8000 --directory public
 # open http://localhost:8000/
 ```
 
@@ -189,14 +189,14 @@ After clearing level 5, choose **Hidden Mode** to replay the same 5 levels in en
    ```
 
 2. **Set the raylib path**
-   Open `CMakeLists.txt` and update the `RAYLIB_DIR` variable to point to your local raylib installation:
+   Open `cmake/CMakeLists.txt` and update the `RAYLIB_DIR` variable to point to your local raylib installation:
    ```cmake
    set(RAYLIB_DIR "D:/raylib-6.0_win64_mingw-w64")
    ```
 
 3. **Build**
    ```bash
-   cmake -B cmake-build-debug -G "MinGW Makefiles"
+   cmake -S cmake -B cmake-build-debug -G "MinGW Makefiles"
    cmake --build cmake-build-debug --target ArcadeGames
    ```
 
@@ -235,7 +235,8 @@ ArcadeGamesByKamolia/
 |       |-- shell.html       # HTML shell loaded by Emscripten
 |       |-- arcade-auth.js   # Login overlay, Firebase/local auth and leaderboard API
 |       `-- firebase-config.js  # Real Firebase web config (project arcadegames-c6e07)
-|-- vercel.json              # Serves public/ + WASM MIME type, cache and security headers
+|-- cmake/
+|   `-- CMakeLists.txt       # Native CMake build configuration
 |-- assets/                  # Sprites, fonts, music and sound effects
 |-- src/                     # C++ game source code
 |   |-- main.cpp             # Entry point - main menu and game launcher
@@ -253,7 +254,7 @@ ArcadeGamesByKamolia/
 |   `-- firestore.rules
 |-- scripts/
 |   `-- build_web.bat        # Emscripten WebAssembly build script
-|-- CMakeLists.txt           # Native CMake build configuration
+|-- vercel.json              # Serves public/ + WASM MIME type, cache and security headers
 `-- README.md
 ```
 
@@ -262,13 +263,13 @@ ArcadeGamesByKamolia/
 | Command | Description |
 |---------|-------------|
 | `cmake --build <build-dir> --target ArcadeGames` | Build the native executable |
-| `scripts\build_web.bat` | Build the WebAssembly bundle into the project root |
+| `scripts\build_web.bat` | Build the WebAssembly bundle into `public/` |
 
 A post-build step copies `assets/` into the build directory automatically.
 
 ## Environment Variables
 
-No environment variables are required. The raylib path is configured directly in `CMakeLists.txt`.
+No environment variables are required. The raylib path is configured directly in `cmake/CMakeLists.txt`.
 
 ## Tests
 
