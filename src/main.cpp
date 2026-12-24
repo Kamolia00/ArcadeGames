@@ -44,7 +44,27 @@ extern "C" EMSCRIPTEN_KEEPALIVE int ArcadeIsMuted()
 {
     return mutedBGm ? 1 : 0;
 }
+
+// Tell public/web/mobile.js which touch-control layout fits the current game.
+static void setMobileContext(int context)
+{
+    EM_ASM({ if (window.arcadeMobile) window.arcadeMobile.setContext($0); }, context);
+}
+#else
+static void setMobileContext(int) {}
 #endif
+
+enum MobileContextId
+{
+    MOBILE_CTX_MENU = 0,
+    MOBILE_CTX_XO = 1,
+    MOBILE_CTX_C4 = 2,
+    MOBILE_CTX_SNAKE = 3,
+    MOBILE_CTX_PONG_AI = 4,
+    MOBILE_CTX_PONG_PVP = 5,
+    MOBILE_CTX_TETRIS = 6,
+    MOBILE_CTX_SPACE = 7
+};
 
 int showmenu_main()
 {
@@ -153,6 +173,7 @@ int main()
 
     while (!WindowShouldClose())
     {
+        setMobileContext(MOBILE_CTX_MENU);
         if (mutedBGm)
             PauseMusicStream(bgm);
         else
@@ -169,6 +190,7 @@ int main()
         {
         case 1:
         {
+            setMobileContext(MOBILE_CTX_XO);
             bool exitToMain = false;
             while (!exitToMain && !WindowShouldClose())
             {
@@ -292,6 +314,7 @@ int main()
 
         case 2:
         {
+            setMobileContext(MOBILE_CTX_C4);
             bool exitToMain = false;
             while (!exitToMain && !WindowShouldClose())
             {
@@ -415,6 +438,7 @@ int main()
 
         case 3:
         {
+            setMobileContext(MOBILE_CTX_SNAKE);
             while (!WindowShouldClose())
             {
                 int mode = showmenu_snake();
@@ -491,12 +515,15 @@ int main()
 
         case 4:
         {
+            setMobileContext(MOBILE_CTX_PONG_AI);
             bool exitToMain = false;
             while (!exitToMain && !WindowShouldClose())
             {
+                setMobileContext(MOBILE_CTX_MENU);
                 int mode = showmenu_pong();
                 if (mode != 1 && mode != 2)
                     break;
+                setMobileContext(mode == 1 ? MOBILE_CTX_PONG_PVP : MOBILE_CTX_PONG_AI);
 
                 Ball b(0, 0, 0, 0, 0);
                 if (mode == 1)
@@ -633,6 +660,7 @@ int main()
 
         case 5:
         {
+            setMobileContext(MOBILE_CTX_TETRIS);
             // Tetris has its own start screen and post-game high-score screen.
             playTetris();
             break;
@@ -640,6 +668,7 @@ int main()
 
         case 6:
         {
+            setMobileContext(MOBILE_CTX_SPACE);
             // Space Invaders: name/color setup, 5-level campaign and in-memory
             // leaderboard, then back to the main menu.
             playSpaceInvaders();

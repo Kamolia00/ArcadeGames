@@ -19,6 +19,15 @@ The web build opens a **Log In** screen that is a pixel-exact copy of the deskto
 - There is no built-in admin account in the web build; accounts are only created through the normal Create Account flow.
 - Games no longer ask for a username: **every game uses your login name automatically**. In local PvP/Co-op the second player is simply called `Player 2`.
 
+### Phones and tablets (same URL, same hosting)
+
+Phones and touch devices use the exact same deployment and link (`https://arcade-games-black.vercel.app/`) - no separate mobile site or host. `public/web/mobile.js` is loaded by the shell, stays completely inactive on mouse/keyboard PCs, and turns on automatically for touch devices:
+
+- The login screen switches to a responsive DOM form sized for the phone (portrait or landscape, safe-area aware, no zoom on input focus).
+- The 1280x720 canvas is fitted to the visual viewport and a rotate-phone hint appears in portrait; rotating to landscape gives the full-size game view.
+- On-screen touch controls appear for each game and send real keyboard events to raylib: D-pad + **P**/**ESC** for Snake and Tetris (plus **Enter** for Tetris), **P1 W/S** and **P2 Up/Down** for Pong PvP (**W/S** for Pong vs AI), **P1 A/D/Fire(W)** and **P2 Left/Right/Fire(Up)** for Space Invaders Co-op, and **ESC/Enter** shortcuts for XO/Connect 4. Menus and boards are tapped directly on the canvas.
+- Add `?touch=1` to force touch mode on a hybrid device or `?touch=0` to keep desktop mode.
+
 ### Hosted Firebase mode (configured)
 
 The web login uses one Firebase project: **Firebase Authentication** for username/password accounts and **Cloud Firestore** for profiles + the global leaderboard.
@@ -233,6 +242,7 @@ ArcadeGamesByKamolia/
 |   |-- index.html, index.js, index.wasm, index.data  # Built web (WebAssembly) bundle
 |   `-- web/                 # Browser shell and login/account frontend
 |       |-- shell.html       # HTML shell loaded by Emscripten
+|       |-- mobile.js        # Touch/mobile responsive shell + on-screen game controls (inactive on PCs)
 |       |-- arcade-auth.js   # Login overlay, Firebase/local auth and leaderboard API
 |       `-- firebase-config.js  # Real Firebase web config (project arcadegames-c6e07)
 |-- cmake/
