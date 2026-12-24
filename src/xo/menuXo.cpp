@@ -1,4 +1,5 @@
 #include "xo/xo.h"
+#include "mobile_context.h"
 #include "xo/menuXo.h"
 #include "connect4/connect4.h"
 #include "connect4/menuC4.h"
@@ -32,7 +33,7 @@ int showmenu()
         {
             Vector2 mouse_pos = GetMousePosition();
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mouse_pos, pvp_btn))
                 return 1;
             if (CheckCollisionPointRec(mouse_pos, ai_btn))
@@ -77,7 +78,7 @@ int showAiMenu()
         {
             Vector2 mouse_pos = GetMousePosition();
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mouse_pos, easy_btn))
                 return 1;
             if (CheckCollisionPointRec(mouse_pos, hard_btn))
@@ -124,7 +125,7 @@ int showPostGameMenu(Player &p1, Player &p2, const std::string &result)
         {
             Vector2 mouse_pos = GetMousePosition();
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mouse_pos, same_btn))
                 return 1;
             if (CheckCollisionPointRec(mouse_pos, main_btn))
@@ -189,7 +190,7 @@ bool getPlayerSymbol(Player &p, std::string prompt)
         {
             Vector2 mouse_pos = GetMousePosition();
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mouse_pos, x_btn))
             {
                 p.setSymbol('X');

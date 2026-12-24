@@ -1,4 +1,5 @@
 #include "pong/pong.h"
+#include "mobile_context.h"
 #include "pong/ball.h"
 #include <cmath>
 #include <algorithm>
@@ -248,7 +249,7 @@ void Pong::playGame_pvp()
         {
             Vector2 m = GetMousePosition();
             if (CheckCollisionPointRec(m, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
         }
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), pause_btn))
             paused = !paused;
@@ -402,7 +403,7 @@ void Pong::playGame_ai()
         {
             Vector2 m = GetMousePosition();
             if (CheckCollisionPointRec(m, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
         }
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), pause_btn))
             paused = !paused;

@@ -1,4 +1,5 @@
 #include "space_invaders/space_invaders.h"
+#include "mobile_context.h"
 #include "ui/button_helpers.h"
 
 #include <algorithm>
@@ -706,7 +707,7 @@ namespace si
             {
                 Vector2 mouse = GetMousePosition();
                 if (CheckCollisionPointRec(mouse, mute_btn))
-                    mutedBGm = !mutedBGm;
+                    ToggleMute();
                 if (CheckCollisionPointRec(mouse, BACK_BTN))
                 {
                     outcome = LevelOutcome::ExitToMenu;

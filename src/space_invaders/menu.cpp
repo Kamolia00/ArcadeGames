@@ -1,6 +1,7 @@
 #include "space_invaders/space_invaders.h"
 #include "ui/button_helpers.h"
 #include "web_leaderboard.h"
+#include "mobile_context.h"
 
 #include <algorithm>
 #include <cmath>
@@ -164,7 +165,7 @@ namespace si
                 {
                     Vector2 mouse = GetMousePosition();
                     if (CheckCollisionPointRec(mouse, mute_btn))
-                        mutedBGm = !mutedBGm;
+                        ToggleMute();
                     if (CheckCollisionPointRec(mouse, soloBtn))
                         return 1;
                     if (CheckCollisionPointRec(mouse, coopBtn))
@@ -239,7 +240,7 @@ namespace si
                 {
                     Vector2 mouse = GetMousePosition();
                     if (CheckCollisionPointRec(mouse, mute_btn))
-                        mutedBGm = !mutedBGm;
+                        ToggleMute();
                     if (CheckCollisionPointRec(mouse, backBtn))
                     {
                         BeginDrawing();
@@ -352,7 +353,7 @@ namespace si
                 {
                     Vector2 mouse = GetMousePosition();
                     if (CheckCollisionPointRec(mouse, mute_btn))
-                        mutedBGm = !mutedBGm;
+                        ToggleMute();
                     if (respawnAvailable && CheckCollisionPointRec(mouse, playBtn))
                         return 1;
                     if (CheckCollisionPointRec(mouse, menuBtn))
@@ -557,9 +558,13 @@ void playSpaceInvaders()
 
         while (!WindowShouldClose())
         {
+            // Only show the solo / co-op touch pads while a level is actually
+            // running; mode, setup and post-game screens keep just Esc/Enter.
+            setMobileContext(coop ? MOBILE_CTX_SPACE_COOP : MOBILE_CTX_SPACE_SOLO);
             int startingHigh = LeaderboardBest();
             LevelOutcome outcome = game.runLevel(level, score, startingHigh, startingLives,
                                                  freshStart, hiddenLoop, preserveLives);
+            setMobileContext(MOBILE_CTX_SPACE_MENU);
             freshStart = false;
             preserveLives = false;
 

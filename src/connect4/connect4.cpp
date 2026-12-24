@@ -1,4 +1,5 @@
 #include "xo/xo.h"
+#include "mobile_context.h"
 #include "xo/menuXo.h"
 #include "connect4/connect4.h"
 #include "connect4/menuC4.h"
@@ -467,7 +468,7 @@ void connect4::pvp_gui()
             if (CheckCollisionPointRec(mouse_pos, sfx_btn))
                 mutedSFX = !mutedSFX;
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             // continue button — only after 0.3s delay
             if (game_over && (GetTime() - gameOverTime > 0.3))
             {
@@ -628,7 +629,7 @@ void connect4::ai_ez_gui()
             if (CheckCollisionPointRec(mouse_pos, sfx_btn))
                 mutedSFX = !mutedSFX;
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (game_over && (GetTime() - gameOverTime > 0.3))
             {
                 if (CheckCollisionPointRec(mouse_pos, continue_btn))
@@ -826,7 +827,7 @@ void connect4::ai_hard_gui()
             if (CheckCollisionPointRec(mouse_pos, sfx_btn))
                 mutedSFX = !mutedSFX;
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (game_over && (GetTime() - gameOverTime > 0.3))
             {
                 if (CheckCollisionPointRec(mouse_pos, continue_btn))

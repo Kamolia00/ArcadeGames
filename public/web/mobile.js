@@ -30,7 +30,9 @@
     4: 'pong_ai',
     5: 'pong_pvp',
     6: 'tetris',
-    7: 'space'
+    7: 'space_menu',
+    8: 'space_solo',
+    9: 'space_coop'
   };
 
   // Key definitions sent as synthetic KeyboardEvents. Emscripten's GLFW
@@ -46,13 +48,31 @@
     d: { key: 'd', code: 'KeyD', keyCode: 68 },
     p: { key: 'p', code: 'KeyP', keyCode: 80 },
     enter: { key: 'Enter', code: 'Enter', keyCode: 13 },
-    escape: { key: 'Escape', code: 'Escape', keyCode: 27 }
+    escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
+    backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
+    '1': { key: '1', code: 'Digit1', keyCode: 49 },
+    '2': { key: '2', code: 'Digit2', keyCode: 50 },
+    '3': { key: '3', code: 'Digit3', keyCode: 51 },
+    '4': { key: '4', code: 'Digit4', keyCode: 52 },
+    '5': { key: '5', code: 'Digit5', keyCode: 53 },
+    '6': { key: '6', code: 'Digit6', keyCode: 54 },
+    '7': { key: '7', code: 'Digit7', keyCode: 55 },
+    '8': { key: '8', code: 'Digit8', keyCode: 56 }
   };
 
   var ACTIONS_SMALL = [
     { key: 'p', label: 'P', aria: 'Pause' },
     { key: 'escape', label: 'ESC', aria: 'Back' }
   ];
+
+  // Numeric keypad for Pong score selection (canvas text input can't open the
+  // mobile OS keyboard). Buttons emit real key events so raylib sees them.
+  var PONG_NUMPAD = { id: 'numpad', pos: 'tc', type: 'numpad', label: 'SCORE', buttons: [
+    { key: '1', label: '1' }, { key: '2', label: '2' }, { key: '3', label: '3' }, { key: '4', label: '4' },
+    { key: '5', label: '5' }, { key: '6', label: '6' }, { key: '7', label: '7' }, { key: '8', label: '8' },
+    { key: 'backspace', label: '\u232b', aria: 'Backspace', cls: 'ag-wide' },
+    { key: 'enter', label: '\u21b5', aria: 'Confirm', cls: 'ag-wide' }
+  ] };
 
   // Each group has an id, a screen corner, and a list of buttons or type:dpad.
   var CONTEXTS = {
@@ -84,7 +104,8 @@
         { key: 'w', label: '\u25b2', sub: 'W', aria: 'Paddle up' },
         { key: 's', label: '\u25bc', sub: 'S', aria: 'Paddle down' }
       ] },
-      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL }
+      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL },
+      PONG_NUMPAD
     ],
     pong_pvp: [
       { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
@@ -95,20 +116,43 @@
         { key: 'up', label: '\u25b2', sub: '\u2191', aria: 'Player 2 up' },
         { key: 'down', label: '\u25bc', sub: '\u2193', aria: 'Player 2 down' }
       ] },
-      { id: 'actions', pos: 'tc', buttons: ACTIONS_SMALL }
+      { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL },
+      PONG_NUMPAD
     ],
-    space: [
-      { id: 'p1', pos: 'bl', type: 'row', label: 'P1', buttons: [
+    // Space Invaders menu/setup screens: only confirm/back.
+    space_menu: [
+      { id: 'actions', pos: 'br', buttons: [
+        { key: 'escape', label: 'ESC', aria: 'Back' },
+        { key: 'enter', label: '\u21b5', aria: 'Confirm' }
+      ] }
+    ],
+    // Solo: P1 uses A/D + W (fire). FIRE sits above movement.
+    space_solo: [
+      { id: 'p1', pos: 'bl', type: 'ship', label: 'P1', buttons: [
+        { key: 'w', label: 'FIRE', sub: 'W / SPACE', cls: 'ag-fire', aria: 'Fire' },
+        { key: 'a', label: '\u25c0', sub: 'A', aria: 'Left' },
+        { key: 'd', label: '\u25b6', sub: 'D', aria: 'Right' }
+      ] },
+      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL.concat([
+        { key: '__auto_w__', label: 'AUTO', sub: 'FIRE', aria: 'Auto fire', toggle: 'hold', holdKey: 'w' }
+      ]) }
+    ],
+    // Co-op: P1 left, P2 right. No P2 controls shown in solo (separate context).
+    space_coop: [
+      { id: 'p1', pos: 'bl', type: 'ship', label: 'P1', buttons: [
+        { key: 'w', label: 'FIRE', sub: 'W', cls: 'ag-fire', aria: 'Player 1 fire' },
         { key: 'a', label: '\u25c0', sub: 'A', aria: 'Player 1 left' },
-        { key: 'd', label: '\u25b6', sub: 'D', aria: 'Player 1 right' },
-        { key: 'w', label: 'FIRE', sub: 'W', cls: 'ag-fire', aria: 'Player 1 fire' }
+        { key: 'd', label: '\u25b6', sub: 'D', aria: 'Player 1 right' }
       ] },
-      { id: 'p2', pos: 'br', type: 'row', label: 'P2', buttons: [
+      { id: 'p2', pos: 'br', type: 'ship', label: 'P2', buttons: [
+        { key: 'up', label: 'FIRE', sub: '\u2191', cls: 'ag-fire', aria: 'Player 2 fire' },
         { key: 'left', label: '\u25c0', sub: '\u2190', aria: 'Player 2 left' },
-        { key: 'right', label: '\u25b6', sub: '\u2192', aria: 'Player 2 right' },
-        { key: 'up', label: 'FIRE', sub: '\u2191', cls: 'ag-fire', aria: 'Player 2 fire' }
+        { key: 'right', label: '\u25b6', sub: '\u2192', aria: 'Player 2 right' }
       ] },
-      { id: 'actions', pos: 'tc', buttons: ACTIONS_SMALL }
+      { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL.concat([
+        { key: '__auto_w__', label: 'AUTO', sub: 'P1', aria: 'Auto fire P1', toggle: 'hold', holdKey: 'w' },
+        { key: '__auto_up__', label: 'AUTO', sub: 'P2', aria: 'Auto fire P2', toggle: 'hold', holdKey: 'up' }
+      ]) }
     ]
   };
 
@@ -139,12 +183,20 @@
     '}',
     'body.ag-touch #logoutBtn {',
     '  top: calc(6px + env(safe-area-inset-top, 0px)) !important;',
-    '  left: calc(10px + env(safe-area-inset-left, 0px)) !important;',
-    '  right: auto !important; bottom: auto !important;',
-    '  transform: scale(0.78) !important; transform-origin: top left !important;',
-    '  z-index: 8900 !important; max-width: 190px !important; opacity: 0.86;',
-    '  font-size: 14px !important; line-height: 14px !important; padding: 5px 8px !important;',
+    '  right: calc(10px + env(safe-area-inset-right, 0px)) !important;',
+    '  left: auto !important; bottom: auto !important;',
+    '  transform: scale(0.72) !important; transform-origin: top right !important;',
+    '  z-index: 8900 !important; max-width: 170px !important; opacity: 0.82;',
+    '  font-size: 13px !important; line-height: 13px !important; padding: 4px 7px !important;',
     '}',
+    '#agFsBtn {',
+    '  position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px));',
+    '  z-index: 8900; min-height: 30px; padding: 4px 9px; border: 1px solid rgba(50,150,200,0.7);',
+    '  background: rgba(0,20,50,0.78); color: #bfe9ff; font: 12px/1 monospace; letter-spacing: 0.5px;',
+    '  touch-action: manipulation; opacity: 0.88; display: none;',
+    '}',
+    'body.ag-touch #agFsBtn { display: inline-flex; align-items: center; justify-content: center; }',
+    '#agFsBtn:active { background: rgba(50,150,200,0.35); }',
 
     // Rotate hint in portrait game view
     '#agRotateHint {',
@@ -237,11 +289,17 @@
     '#agTouch .ag-group {',
     '  position: absolute; display: flex; flex-direction: row; align-items: center; gap: 5px; pointer-events: none;',
     '}',
-    '#agTouch .ag-group.bl { left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }',
-    '#agTouch .ag-group.br { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }',
-    '#agTouch .ag-group.bc { left: 50%; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }',
+    /* Raise bottom groups above the canvas MUTE/Back area. */
+    '#agTouch .ag-group.bl { left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }',
+    '#agTouch .ag-group.br { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }',
+    '#agTouch .ag-group.bc { left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }',
     '#agTouch .ag-group.tc { left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); }',
+    '#agTouch .ag-group.tm { left: 50%; top: calc(44px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); }',
     '#agTouch .ag-group.stack { flex-direction: column; gap: 5px; }',
+    '#agTouch .ag-ship { display: flex; flex-direction: column; gap: 5px; align-items: center; pointer-events: none; }',
+    '#agTouch .ag-ship-move { display: flex; gap: 5px; pointer-events: none; }',
+    '#agTouch .ag-numpad-wrap { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; max-width: min(320px, 82vw); pointer-events: none; }',
+    '#agTouch .ag-btn.ag-wide { width: calc(var(--ag-btn) * 1.35); min-width: calc(var(--ag-btn) * 1.35); font-size: calc(var(--ag-btn) * 0.3); }',
     '#agTouch .ag-group-label {',
     '  position: absolute; left: 50%; top: -16px; transform: translateX(-50%);',
     '  color: #9ad7ff; font: 10px/1 monospace; letter-spacing: 0.7px; opacity: 0.9;',
@@ -275,7 +333,11 @@
     '#agTouch .ag-btn.ag-fire { border-color: rgba(255,190,90,0.85); background: rgba(100,45,0,0.5); color: #ffd18a; font-size: calc(var(--ag-btn) * 0.28); }',
     '#agTouch .ag-btn.is-down { opacity: 1; background: rgba(50,150,200,0.88); border-color: #fff; transform: scale(0.95); }',
     '#agTouch .ag-btn.ag-fire.is-down { background: rgba(255,161,0,0.88); border-color: #fff; color: #111; }',
-    '#agTouch .ag-actions .ag-btn .ag-glyph { font-size: calc(var(--ag-btn) * 0.36); }'
+    '#agTouch .ag-actions .ag-btn .ag-glyph { font-size: calc(var(--ag-btn) * 0.36); }',
+    '@media (max-height: 520px) {',
+    '  #agTouch { --ag-btn: clamp(38px, 8.2vmin, 52px); }',
+    '  #agTouch .ag-group.bl, #agTouch .ag-group.br, #agTouch .ag-group.bc { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }',
+    '}'
   ].join('\n');
 
   function ensureStyle() {
@@ -340,15 +402,46 @@
     heldButtons.slice().forEach(releaseButton);
   }
 
-  function bindTouchButton(button, keyDef, smallClass) {
+  function bindTouchButton(button, keyDef, spec) {
+    if (!keyDef) return;
+    var smallClass = spec && spec.small;
     if (smallClass) button.classList.add('ag-small');
-    var entry = { def: keyDef, el: button, active: false, pointerId: null };
+    var entry = { def: keyDef, el: button, active: false, pointerId: null, toggleHold: !!(spec && spec.toggle === 'hold'), toggledOn: false };
     var pressedAt = 0;
+
+    function doRelease() {
+      if (!entry.active) return;
+      entry.active = false;
+      entry.toggledOn = false;
+      entry.pointerId = null;
+      entry.el.classList.remove('is-down');
+      dispatchKey(entry.def, 'keyup');
+      for (var i = heldButtons.length - 1; i >= 0; i--) {
+        if (heldButtons[i] === entry) heldButtons.splice(i, 1);
+      }
+    }
 
     button.addEventListener('pointerdown', function (event) {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
+
+      // Auto-fire toggle: tap once to hold key down, tap again to release.
+      if (entry.toggleHold) {
+        if (entry.toggledOn) {
+          doRelease();
+        } else {
+          entry.toggledOn = true;
+          entry.active = true;
+          entry.pointerId = event.pointerId;
+          pressedAt = Date.now();
+          button.classList.add('is-down');
+          heldButtons.push(entry);
+          dispatchKey(keyDef, 'keydown');
+        }
+        return;
+      }
+
       if (entry.active) return;
       entry.active = true;
       entry.pointerId = event.pointerId;
@@ -360,13 +453,20 @@
     });
 
     function up(event) {
+      if (entry.toggleHold) return; // latched until tapped again
       if (!entry.active) return;
       if (event && entry.pointerId != null && event.pointerId !== entry.pointerId) return;
       if (event) {
         event.preventDefault();
         event.stopPropagation();
       }
-      releaseButton(entry);
+      // Hold briefly so raylib sees the key for at least one frame.
+      var elapsed = Date.now() - pressedAt;
+      if (elapsed < 120) {
+        setTimeout(doRelease, 120 - elapsed);
+      } else {
+        doRelease();
+      }
     }
 
     button.addEventListener('pointerup', up);
@@ -377,7 +477,6 @@
     // Keep keyboard focus away from the game canvas / login fields.
     button.addEventListener('focus', function () { try { button.blur(); } catch (_) {} });
     button.tabIndex = -1;
-    void pressedAt;
   }
 
   function makeButton(spec) {
@@ -400,9 +499,9 @@
     return button;
   }
 
-  function makeDpad() {
+  function makeDpad(spec) {
     var group = document.createElement('div');
-    group.className = 'ag-group ag-dpad bl';
+    group.className = 'ag-group ag-dpad ' + ((spec && spec.pos) || 'bl');
     [
       { dir: 'up', key: 'up', label: '\u25b2', aria: 'Up' },
       { dir: 'left', key: 'left', label: '\u25c0', aria: 'Left' },
@@ -425,7 +524,7 @@
   }
 
   function buildGroup(spec) {
-    if (spec.type === 'dpad') return makeDpad();
+    if (spec.type === 'dpad') return makeDpad(spec);
     var group = document.createElement('div');
     group.className = 'ag-group ag-' + spec.id + ' ' + spec.pos + (spec.type ? ' ' + spec.type : '');
     if (spec.label) {
@@ -434,6 +533,35 @@
       label.textContent = spec.label;
       group.appendChild(label);
     }
+
+    // Space-invaders ship layout: FIRE above, movement row below.
+    if (spec.type === 'ship') {
+      var ship = document.createElement('div');
+      ship.className = 'ag-ship';
+      var fire = (spec.buttons || []).find(function (b) { return b.cls && b.cls.indexOf('ag-fire') !== -1; });
+      if (fire) ship.appendChild(makeButton(fire));
+      var move = document.createElement('div');
+      move.className = 'ag-ship-move';
+      (spec.buttons || []).forEach(function (buttonSpec) {
+        if (buttonSpec === fire) return;
+        move.appendChild(makeButton(buttonSpec));
+      });
+      ship.appendChild(move);
+      group.appendChild(ship);
+      return group;
+    }
+
+    // Numpad: wrap for small screens.
+    if (spec.type === 'numpad') {
+      var wrap = document.createElement('div');
+      wrap.className = 'ag-numpad-wrap';
+      (spec.buttons || []).forEach(function (buttonSpec) {
+        wrap.appendChild(makeButton(buttonSpec));
+      });
+      group.appendChild(wrap);
+      return group;
+    }
+
     (spec.buttons || []).forEach(function (buttonSpec) {
       group.appendChild(makeButton(buttonSpec));
     });
@@ -526,11 +654,36 @@
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && enabled) releaseAll();
     });
+    document.addEventListener('fullscreenchange', function () { updateFsButton(); updateViewport(); setTimeout(updateViewport, 120); });
+    document.addEventListener('webkitfullscreenchange', function () { updateFsButton(); updateViewport(); setTimeout(updateViewport, 120); });
   }
 
   // -------------------------------------------------------------------------
   // Enable / disable
   // -------------------------------------------------------------------------
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function updateFsButton() {
+    var btn = document.getElementById('agFsBtn');
+    if (btn) btn.textContent = isFullscreen() ? 'EXIT FULL' : 'FULLSCREEN';
+  }
+  function toggleFullscreen() {
+    if (isFullscreen()) {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) try { exit.call(document); } catch (_) {}
+      return;
+    }
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      try {
+        var p = req.call(el);
+        if (p && p.catch) p.catch(function () {});
+      } catch (_) {}
+    }
+  }
+
   function ensureOverlay() {
     if (touchOverlay) return;
     touchOverlay = document.createElement('div');
@@ -543,6 +696,23 @@
     hint.id = 'agRotateHint';
     hint.textContent = 'Rotate phone for a bigger view';
     document.body.appendChild(hint);
+
+    var fs = document.createElement('button');
+    fs.id = 'agFsBtn';
+    fs.type = 'button';
+    fs.textContent = 'FULLSCREEN';
+    var fsLast = 0;
+    var fsHandler = function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var now = Date.now();
+      if (now - fsLast < 400) return;
+      fsLast = now;
+      toggleFullscreen();
+    };
+    fs.addEventListener('click', fsHandler);
+    fs.addEventListener('touchend', fsHandler, { passive: false });
+    document.body.appendChild(fs);
+    updateFsButton();
   }
 
   function enableTouch() {
@@ -565,6 +735,8 @@
     if (touchOverlay && touchOverlay.parentNode) touchOverlay.parentNode.removeChild(touchOverlay);
     var hint = document.getElementById('agRotateHint');
     if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
+    var fs = document.getElementById('agFsBtn');
+    if (fs && fs.parentNode) fs.parentNode.removeChild(fs);
     touchOverlay = null;
   }
 

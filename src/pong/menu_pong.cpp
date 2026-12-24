@@ -1,4 +1,5 @@
 #include "pong/menu_pong.h"
+#include "mobile_context.h"
 #include "ui/button_helpers.h"
 #include <string>
 extern bool mutedBGm;
@@ -23,7 +24,7 @@ int showmenu_pong()
         {
             Vector2 mousePos = GetMousePosition();
             if (CheckCollisionPointRec(mousePos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mousePos, pvp))
                 return 1;
             if (CheckCollisionPointRec(mousePos, ai))
@@ -62,7 +63,7 @@ int showAiMenu_pong()
         {
             Vector2 mousePos = GetMousePosition();
             if (CheckCollisionPointRec(mousePos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mousePos, easy_btn))
                 return 1;
             if (CheckCollisionPointRec(mousePos, hard_btn))
@@ -106,7 +107,7 @@ int showPostGame_menu_pong(Player p1, Player p2, int g1, int g2)
         {
             Vector2 mousePos = GetMousePosition();
             if (CheckCollisionPointRec(mousePos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mousePos, again_btn))
                 return 2;
             if (CheckCollisionPointRec(mousePos, back_btn))
@@ -185,7 +186,7 @@ bool getPlayerColor_pong(Player &p)
         {
             Vector2 mouse_pos = GetMousePosition();
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mouse_pos, green_btn))
             {
                 p.setSymbol('g');
@@ -331,11 +332,21 @@ int setThreshold_pong()
             input += (char)key;
             error = "";
         }
+        // Also accept key presses (not only char events) so mobile on-screen
+        // keypads / synthetic key events work on web builds.
+        for (int d = 1; d <= 8; d++)
+        {
+            if (IsKeyPressed((KeyboardKey)(KEY_ZERO + d)) && input.size() < 1)
+            {
+                input += (char)('0' + d);
+                error = "";
+            }
+        }
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON))
         {
             Vector2 m = GetMousePosition();
             if (CheckCollisionPointRec(m, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(m, back_btn))
             {
                 BeginDrawing();

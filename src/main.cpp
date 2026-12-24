@@ -15,6 +15,7 @@
 #include "tetris/tetris_game.h"
 #include "space_invaders/space_invaders.h"
 #include "ui/button_helpers.h"
+#include "mobile_context.h"
 #include <cstdlib>
 #include <ctime>
 #ifdef PLATFORM_WEB
@@ -26,6 +27,22 @@ bool mutedBGm = false;
 Rectangle mute_btn = {20, 660, 100, 40};
 Rectangle sfx_btn = {140, 660, 120, 40};
 Music bgm;
+
+void SyncMuteState()
+{
+    // Master volume is the single source of truth for mute. This silences every
+    // raylib audio source (menu music, tetris music, and all SFX) which is also
+    // the most reliable fix for mobile browsers where one stream could otherwise
+    // stay audible. Individual screens still pause/resume their own music as a
+    // lightweight fallback, but they must never resume while mutedBGm is true.
+    SetMasterVolume(mutedBGm ? 0.0f : 1.0f);
+}
+
+void ToggleMute()
+{
+    mutedBGm = !mutedBGm;
+    SyncMuteState();
+}
 int STAR_COUNT = 80;
 float starX[80], starY[80], starSpeed[80], starSize[80];
 float rocketX = -60.0f;
@@ -37,7 +54,7 @@ float rocketSpeed = 3.0f;
 // mutedBGm flag as the desktop GUI login screen's MUTE button.
 extern "C" EMSCRIPTEN_KEEPALIVE void ArcadeToggleMute()
 {
-    mutedBGm = !mutedBGm;
+    ToggleMute();
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE int ArcadeIsMuted()
@@ -46,25 +63,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE int ArcadeIsMuted()
 }
 
 // Tell public/web/mobile.js which touch-control layout fits the current game.
-static void setMobileContext(int context)
+void setMobileContext(int context)
 {
     EM_ASM({ if (window.arcadeMobile) window.arcadeMobile.setContext($0); }, context);
 }
 #else
-static void setMobileContext(int) {}
+void setMobileContext(int) {}
 #endif
-
-enum MobileContextId
-{
-    MOBILE_CTX_MENU = 0,
-    MOBILE_CTX_XO = 1,
-    MOBILE_CTX_C4 = 2,
-    MOBILE_CTX_SNAKE = 3,
-    MOBILE_CTX_PONG_AI = 4,
-    MOBILE_CTX_PONG_PVP = 5,
-    MOBILE_CTX_TETRIS = 6,
-    MOBILE_CTX_SPACE = 7
-};
 
 int showmenu_main()
 {
@@ -106,7 +111,7 @@ int showmenu_main()
         {
             Vector2 m = GetMousePosition();
             if (CheckCollisionPointRec(m, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(m, xo_btn))
                 return 1;
             if (CheckCollisionPointRec(m, c4_btn))
@@ -169,6 +174,7 @@ int main()
     {
         TraceLog(LOG_ERROR, "Failed to initialize or load main menu music: assets/sounds/main_menu.mp3");
     }
+    SyncMuteState();
     font = LoadFont("C:/Windows/Fonts/arial.ttf");
 
     while (!WindowShouldClose())
@@ -668,7 +674,7 @@ int main()
 
         case 6:
         {
-            setMobileContext(MOBILE_CTX_SPACE);
+            setMobileContext(MOBILE_CTX_SPACE_MENU);
             // Space Invaders: name/color setup, 5-level campaign and in-memory
             // leaderboard, then back to the main menu.
             playSpaceInvaders();

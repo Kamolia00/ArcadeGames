@@ -1,4 +1,5 @@
 #include "snake/snake_game.h"
+#include "mobile_context.h"
 #include "snake/constants.h"
 #include <algorithm>
 #include "raylib.h"
@@ -241,7 +242,7 @@ int SnakeGame::Default_mode()
             if (CheckCollisionPointRec(m, sfx_btn))
                 muted_sfx = !muted_sfx;
             if (CheckCollisionPointRec(m, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
         }
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), pause_btn))
             paused = !paused;
@@ -463,7 +464,7 @@ int SnakeGame::play_gui(int level)
             if (CheckCollisionPointRec(m, sfx_btn))
                 muted_sfx = !muted_sfx;
             if (CheckCollisionPointRec(m, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
         }
         if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && CheckCollisionPointRec(GetMousePosition(), pause_btn))
             paused = !paused;

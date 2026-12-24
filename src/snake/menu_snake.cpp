@@ -1,4 +1,5 @@
 #include <snake/menu_snake.h>
+#include "mobile_context.h"
 #include <string>
 #include "ui/button_helpers.h"
 #include "web_leaderboard.h"
@@ -18,7 +19,7 @@ int showmenu_snake()
         {
             Vector2 mousePos = GetMousePosition();
             if (CheckCollisionPointRec(mousePos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (CheckCollisionPointRec(mousePos, defualt_btn))
                 return 1;
             if (CheckCollisionPointRec(mousePos, lvl_btn))
@@ -87,7 +88,7 @@ bool getPlayerColor_snake(Snake &snake, std::string prompt)
         {
             Vector2 mouse_pos = GetMousePosition();
             if (CheckCollisionPointRec(mouse_pos, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             const Rectangle buttons[4] = {green_btn, red_btn, blue_btn, dark_btn};
             for (int i = 0; i < 4; i++)
             {
@@ -196,7 +197,7 @@ int showPostGame_menu(bool won, bool levelComplete, int level, std::map<std::str
         {
             Vector2 m = GetMousePosition();
             if (CheckCollisionPointRec(m, mute_btn))
-                mutedBGm = !mutedBGm;
+                ToggleMute();
             if (!finalVictory && CheckCollisionPointRec(m, play_btn))
                 return 1; // play again / next level
             if (finalVictory && CheckCollisionPointRec(m, single_menu_btn))

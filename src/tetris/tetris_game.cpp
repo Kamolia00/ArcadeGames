@@ -1,4 +1,5 @@
 #include "tetris/tetris_game.h"
+#include "mobile_context.h"
 #include "tetris/colors.h"
 #include "tetris/game.h"
 #include "ui/button_helpers.h"
@@ -167,7 +168,7 @@ namespace
             {
                 Vector2 mouse = GetMousePosition();
                 if (CheckCollisionPointRec(mouse, mute_btn))
-                    mutedBGm = !mutedBGm;
+                    ToggleMute();
                 if (CheckCollisionPointRec(mouse, back_btn))
                     return false;
                 if (CheckCollisionPointRec(mouse, start_btn))
@@ -256,7 +257,7 @@ namespace
             {
                 Vector2 mouse = GetMousePosition();
                 if (CheckCollisionPointRec(mouse, mute_btn))
-                    mutedBGm = !mutedBGm;
+                    ToggleMute();
                 if (CheckCollisionPointRec(mouse, back_btn))
                     exitToMenu = true;
                 if (CheckCollisionPointRec(mouse, pause_btn))
@@ -371,7 +372,7 @@ namespace
             {
                 Vector2 mouse = GetMousePosition();
                 if (CheckCollisionPointRec(mouse, mute_btn))
-                    mutedBGm = !mutedBGm;
+                    ToggleMute();
                 if (CheckCollisionPointRec(mouse, play_btn))
                     return 1;
                 if (CheckCollisionPointRec(mouse, menu_btn))
