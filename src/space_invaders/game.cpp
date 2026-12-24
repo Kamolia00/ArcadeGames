@@ -588,7 +588,7 @@ namespace si
             s.reloadTimer = 0.0f;
             s.reloading = false;
         }
-        if (freshStart)
+        if (freshStart || currentLevel < 3)
         {
             combo = 0;
             comboTimer = 0.0f;
@@ -1531,8 +1531,12 @@ namespace si
         a.alive = false;
 
         int points = a.type == 1 ? 100 : (a.type == 2 ? 200 : 300);
-        combo++; comboTimer = 2.0f;
-        int comboMult = 1 + std::min(combo, 20) / 5;
+        int comboMult = 1;
+        if (currentLevel >= 3)
+        {
+            combo++; comboTimer = 2.0f;
+            comboMult = 1 + std::min(combo, 20) / 5;
+        }
         score += points * ScoreMultiplier() * comboMult;
         if (score > highScore)
             highScore = score;
@@ -1561,8 +1565,12 @@ namespace si
         {
             bossHp = 0;
             bossActive = false;
-            combo++; comboTimer = 2.0f;
-            int comboMult = 1 + std::min(combo, 20) / 5;
+            int comboMult = 1;
+            if (currentLevel >= 3)
+            {
+                combo++; comboTimer = 2.0f;
+                comboMult = 1 + std::min(combo, 20) / 5;
+            }
             int gained = 2000 * ScoreMultiplier() * comboMult;
             score += gained;
             if (score > highScore)
@@ -1597,8 +1605,12 @@ namespace si
             return;
 
         m.alive = false;
-        combo++; comboTimer = 2.0f;
-        int comboMult = 1 + std::min(combo, 20) / 5;
+        int comboMult = 1;
+        if (currentLevel >= 3)
+        {
+            combo++; comboTimer = 2.0f;
+            comboMult = 1 + std::min(combo, 20) / 5;
+        }
         score += 150 * ScoreMultiplier() * comboMult;
         if (score > highScore)
             highScore = score;
@@ -1732,8 +1744,12 @@ namespace si
             {
                 laser.active = false;
                 mysteryAlive = false;
-                combo++; comboTimer = 2.0f;
-                int comboMult = 1 + std::min(combo, 20) / 5;
+                int comboMult = 1;
+                if (currentLevel >= 3)
+                {
+                    combo++; comboTimer = 2.0f;
+                    comboMult = 1 + std::min(combo, 20) / 5;
+                }
                 int gained = 500 * ScoreMultiplier() * comboMult;
                 score += gained;
                 if (score > highScore)
@@ -1893,7 +1909,7 @@ namespace si
         DrawRetro("SCORE", (float)(FIELD_X + 25), 18.0f, 24.0f, yellow);
         std::string scoreText = TextFormat("%05d", score);
         DrawRetro(scoreText.c_str(), (float)(FIELD_X + 25), 44.0f, 28.0f, yellow);
-        if (combo > 1)
+        if (currentLevel >= 3 && combo > 1)
         {
             int comboMult = 1 + std::min(combo, 20) / 5;
             DrawRetro(TextFormat("COMBO x%d", comboMult), (float)(FIELD_X + 25), 74.0f, 18.0f, ORANGE);
