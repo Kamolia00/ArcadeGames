@@ -153,14 +153,14 @@ void Pong::moveAi()
     if (aiRect.y + aiRect.height >= pong_field::kBottom)
         aiRect.y = pong_field::kBottom - aiRect.height;
 }
-void Pong::movePaddel1()
+void Pong::movePaddel1(bool allowArrows)
 {
     float paddleSpeed = 8.0f;
-    if (IsKeyDown(KEY_W))
+    if (IsKeyDown(KEY_W) || (allowArrows && IsKeyDown(KEY_UP)))
     {
         paddle1Rect.y -= paddleSpeed;
     }
-    if (IsKeyDown(KEY_S))
+    if (IsKeyDown(KEY_S) || (allowArrows && IsKeyDown(KEY_DOWN)))
     {
         paddle1Rect.y += paddleSpeed;
     }
@@ -422,7 +422,7 @@ void Pong::playGame_ai()
         }
         if (!paused)
         {
-            movePaddel1();
+            movePaddel1(true);
             moveAi();
         }
         // AI scores

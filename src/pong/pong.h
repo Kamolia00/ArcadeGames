@@ -18,7 +18,7 @@ private:
     Rectangle aiRect{};
     int aiDifficulty = 1; // 1 = Easy (tracks ball), 2 = Hard (predicts intercept)
     Ball ball;
-    void movePaddel1();
+    void movePaddel1(bool allowArrows = false);
     void movePaddel2();
     void moveAi();
 
