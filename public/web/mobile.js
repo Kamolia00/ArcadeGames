@@ -134,14 +134,17 @@
         { key: 'enter', label: '\u21b5', aria: 'Confirm' }
       ] }
     ],
-    // Solo: P1 uses A/D + W (fire). FIRE sits above movement.
+    // Solo: split movement for two-thumb play (left = A, right = D), fire on both sides.
     space_solo: [
-      { id: 'p1', pos: 'bl', type: 'ship', label: 'P1', buttons: [
+      { id: 'p1l', pos: 'bl', type: 'ship', label: 'MOVE', buttons: [
         { key: 'w', label: 'FIRE', sub: 'W / SPACE', cls: 'ag-fire', aria: 'Fire' },
-        { key: 'a', label: '\u25c0', sub: 'A', aria: 'Left' },
+        { key: 'a', label: '\u25c0', sub: 'A', aria: 'Left' }
+      ] },
+      { id: 'p1r', pos: 'br', type: 'ship', label: 'MOVE', buttons: [
+        { key: 'w', label: 'FIRE', sub: 'W / SPACE', cls: 'ag-fire', aria: 'Fire' },
         { key: 'd', label: '\u25b6', sub: 'D', aria: 'Right' }
       ] },
-      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL.concat([
+      { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL.concat([
         { key: 'f', label: 'AUTO', sub: 'FIRE', aria: 'Auto fire' }
       ]) }
     ],
