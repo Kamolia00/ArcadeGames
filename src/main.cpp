@@ -485,7 +485,9 @@ int main()
                 {
                     while (!WindowShouldClose())
                     {
+                        setMobileContext(MOBILE_CTX_SNAKE_GAME);
                         int r = s_game.Default_mode();
+                        setMobileContext(MOBILE_CTX_SNAKE);
                         if (r == 0)
                             break;
                     }
@@ -495,17 +497,23 @@ int main()
                 {
                     while (!WindowShouldClose())
                     {
+                        setMobileContext(MOBILE_CTX_SNAKE_GAME);
                         int r1 = s_game.play_gui(1);
+                        setMobileContext(MOBILE_CTX_SNAKE);
                         if (r1 == 0)
                             break;
                         if (r1 == -1)
                             continue;
+                        setMobileContext(MOBILE_CTX_SNAKE_GAME);
                         int r2 = s_game.play_gui(2);
+                        setMobileContext(MOBILE_CTX_SNAKE);
                         if (r2 == 0)
                             break;
                         if (r2 == -1)
                             continue;
+                        setMobileContext(MOBILE_CTX_SNAKE_GAME);
                         int r3 = s_game.play_gui(3);
+                        setMobileContext(MOBILE_CTX_SNAKE);
                         if (r3 == 0)
                             break;
                         break;
@@ -589,7 +597,9 @@ int main()
                     Pong pgame(p1, p2, b, t);
                     while (!WindowShouldClose())
                     {
+                        setMobileContext(MOBILE_CTX_PONG_GAME_PVP);
                         pgame.playGame_pvp();
+                        setMobileContext(MOBILE_CTX_PONG_PVP);
                         int r = showPostGame_menu_pong(p1, p2, pgame.getGamesP1(), pgame.getGamesP2());
                         if (r == 1)
                         {
@@ -652,7 +662,9 @@ int main()
                     Pong pgame(p1, p2, b, t, diff);
                     while (!WindowShouldClose())
                     {
+                        setMobileContext(MOBILE_CTX_PONG_GAME_AI);
                         pgame.playGame_ai();
+                        setMobileContext(MOBILE_CTX_PONG_AI);
                         int r = showPostGame_menu_pong(p1, p2, pgame.getGamesP1(), pgame.getGamesP2());
                         if (r == 1)
                         {

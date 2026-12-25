@@ -33,7 +33,11 @@
     7: 'space_menu',
     8: 'space_solo',
     9: 'space_coop',
-    10: 'pong_score'
+    10: 'pong_score',
+    11: 'snake_game',
+    12: 'tetris_game',
+    13: 'pong_game_ai',
+    14: 'pong_game_pvp'
   };
 
   // Key definitions sent as synthetic KeyboardEvents. Emscripten's GLFW
@@ -92,24 +96,50 @@
         { key: 'enter', label: '\u21b5', aria: 'Confirm' }
       ] }
     ],
+    // Snake menu: no P/ESC (only during gameplay).
     snake: [
+      { id: 'dpad', pos: 'bl', type: 'dpad' }
+    ],
+    snake_game: [
       { id: 'dpad', pos: 'bl', type: 'dpad' },
       { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL }
     ],
+    // Tetris menu: no P/ESC (only during gameplay).
     tetris: [
       { id: 'dpad', pos: 'bl', type: 'dpad' },
-      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL.concat([
+      { id: 'actions', pos: 'br', buttons: [
         { key: 'enter', label: '\u21b5', aria: 'Confirm' }
-      ]) }
+      ] }
     ],
+    tetris_game: [
+      { id: 'dpad', pos: 'bl', type: 'dpad' },
+      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL }
+    ],
+    // Pong setup menus: paddles visible, no P/ESC until gameplay.
     pong_ai: [
+      { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
+        { key: 'w', label: '\u25b2', sub: 'W', aria: 'Paddle up' },
+        { key: 's', label: '\u25bc', sub: 'S', aria: 'Paddle down' }
+      ] }
+    ],
+    pong_pvp: [
+      { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
+        { key: 'w', label: '\u25b2', sub: 'W', aria: 'Player 1 up' },
+        { key: 's', label: '\u25bc', sub: 'S', aria: 'Player 1 down' }
+      ] },
+      { id: 'p2', pos: 'br', type: 'stack', label: 'P2', buttons: [
+        { key: 'up', label: '\u25b2', sub: '\u2191', aria: 'Player 2 up' },
+        { key: 'down', label: '\u25bc', sub: '\u2193', aria: 'Player 2 down' }
+      ] }
+    ],
+    pong_game_ai: [
       { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
         { key: 'w', label: '\u25b2', sub: 'W', aria: 'Paddle up' },
         { key: 's', label: '\u25bc', sub: 'S', aria: 'Paddle down' }
       ] },
       { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL }
     ],
-    pong_pvp: [
+    pong_game_pvp: [
       { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
         { key: 'w', label: '\u25b2', sub: 'W', aria: 'Player 1 up' },
         { key: 's', label: '\u25bc', sub: 'S', aria: 'Player 1 down' }
@@ -349,17 +379,17 @@
     '#agTouch .ag-btn.ag-fire.is-down { background: rgba(255,161,0,0.88); border-color: #fff; color: #111; }',
     '#agTouch .ag-actions .ag-btn .ag-glyph { font-size: calc(var(--ag-btn) * 0.36); }',
     /* Per-game placement tweaks */
-    '#agTouch[data-context="snake"] .ag-group.bl, #agTouch[data-context="snake"] .ag-group.br { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }',
-    '#agTouch[data-context="tetris"] .ag-group.bl, #agTouch[data-context="tetris"] .ag-group.br { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }',
-    '#agTouch[data-context="snake"] .ag-dpad, #agTouch[data-context="tetris"] .ag-dpad { --ag-btn: clamp(62px, 13.8vmin, 86px); gap: 8px; }',
-    '#agTouch[data-context="snake"] .ag-dpad .ag-btn, #agTouch[data-context="tetris"] .ag-dpad .ag-btn { --ag-btn: clamp(62px, 13.8vmin, 86px); }',
+    '#agTouch[data-context="snake"] .ag-group.bl, #agTouch[data-context="snake"] .ag-group.br, #agTouch[data-context="snake_game"] .ag-group.bl, #agTouch[data-context="snake_game"] .ag-group.br { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }',
+    '#agTouch[data-context="tetris"] .ag-group.bl, #agTouch[data-context="tetris"] .ag-group.br, #agTouch[data-context="tetris_game"] .ag-group.bl, #agTouch[data-context="tetris_game"] .ag-group.br { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }',
+    '#agTouch[data-context="snake"] .ag-dpad, #agTouch[data-context="snake_game"] .ag-dpad, #agTouch[data-context="tetris"] .ag-dpad, #agTouch[data-context="tetris_game"] .ag-dpad { --ag-btn: clamp(62px, 13.8vmin, 86px); gap: 8px; }',
+    '#agTouch[data-context="snake"] .ag-dpad .ag-btn, #agTouch[data-context="snake_game"] .ag-dpad .ag-btn, #agTouch[data-context="tetris"] .ag-dpad .ag-btn, #agTouch[data-context="tetris_game"] .ag-dpad .ag-btn { --ag-btn: clamp(62px, 13.8vmin, 86px); }',
     '#agTouch[data-context="space_solo"], #agTouch[data-context="space_coop"] { --ag-btn: clamp(64px, 14.5vmin, 90px); }',
     '#agTouch[data-context="space_solo"] .ag-btn.ag-fire, #agTouch[data-context="space_coop"] .ag-btn.ag-fire { min-width: calc(var(--ag-btn) * 1.7); }',
     '@media (max-height: 520px) {',
     '  #agTouch { --ag-btn: clamp(38px, 8.2vmin, 52px); }',
     '  #agTouch .ag-group.bl, #agTouch .ag-group.br, #agTouch .ag-group.bc { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }',
-    '  #agTouch[data-context="snake"] .ag-group.bl, #agTouch[data-context="snake"] .ag-group.br { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }',
-    '  #agTouch[data-context="tetris"] .ag-group.bl, #agTouch[data-context="tetris"] .ag-group.br { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }',
+    '  #agTouch[data-context="snake"] .ag-group.bl, #agTouch[data-context="snake"] .ag-group.br, #agTouch[data-context="snake_game"] .ag-group.bl, #agTouch[data-context="snake_game"] .ag-group.br { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }',
+    '  #agTouch[data-context="tetris"] .ag-group.bl, #agTouch[data-context="tetris"] .ag-group.br, #agTouch[data-context="tetris_game"] .ag-group.bl, #agTouch[data-context="tetris_game"] .ag-group.br { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }',
     '}'
   ].join('\n');
 

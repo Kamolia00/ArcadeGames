@@ -430,6 +430,7 @@ void playTetris()
 
     while (!WindowShouldClose() && !goToMenu)
     {
+        setMobileContext(MOBILE_CTX_TETRIS);
         if (!ShowTetrisStartScreen(name))
             break;
 
@@ -437,7 +438,9 @@ void playTetris()
         while (playAgain && !WindowShouldClose())
         {
             int score = 0;
+            setMobileContext(MOBILE_CTX_TETRIS_GAME);
             TetrisRoundResult result = RunTetrisRound(score);
+            setMobileContext(MOBILE_CTX_TETRIS);
 
             if (WindowShouldClose() || result == TetrisRoundResult::ExitToMenu)
                 break;
