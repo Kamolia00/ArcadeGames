@@ -127,43 +127,42 @@
         { key: 'escape', label: 'ESC', aria: 'Back' }
       ] }
     ],
-    // Space Invaders menu/setup screens: only confirm/back.
+    // Space Invaders menu/setup screens: only confirm (no P/ESC during menus).
     space_menu: [
       { id: 'actions', pos: 'br', buttons: [
-        { key: 'escape', label: 'ESC', aria: 'Back' },
         { key: 'enter', label: '\u21b5', aria: 'Confirm' }
       ] }
     ],
     // Solo: split movement for two-thumb play (left = A, right = D), fire on both sides.
     space_solo: [
-      { id: 'p1l', pos: 'bl', type: 'ship', label: 'MOVE', buttons: [
+      { id: 'p1l', pos: 'bl', type: 'stack', label: 'MOVE', buttons: [
+        { key: 'p', label: 'P', aria: 'Pause' },
+        { key: 'escape', label: 'ESC', aria: 'Back' },
         { key: 'w', label: 'FIRE', sub: 'W / SPACE', cls: 'ag-fire', aria: 'Fire' },
         { key: 'a', label: '\u25c0', sub: 'A', aria: 'Left' }
       ] },
-      { id: 'p1r', pos: 'br', type: 'ship', label: 'MOVE', buttons: [
+      { id: 'p1r', pos: 'br', type: 'stack', label: 'MOVE', buttons: [
+        { key: 'f', label: 'AUTO', sub: 'FIRE', aria: 'Auto fire' },
         { key: 'w', label: 'FIRE', sub: 'W / SPACE', cls: 'ag-fire', aria: 'Fire' },
         { key: 'd', label: '\u25b6', sub: 'D', aria: 'Right' }
-      ] },
-      { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL.concat([
-        { key: 'f', label: 'AUTO', sub: 'FIRE', aria: 'Auto fire' }
-      ]) }
+      ] }
     ],
     // Co-op: P1 left, P2 right. No P2 controls shown in solo (separate context).
     space_coop: [
-      { id: 'p1', pos: 'bl', type: 'ship', label: 'P1', buttons: [
+      { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
+        { key: 'p', label: 'P', aria: 'Pause' },
+        { key: 'escape', label: 'ESC', aria: 'Back' },
+        { key: 'f', label: 'AUTO', sub: 'P1', aria: 'Auto fire P1' },
         { key: 'w', label: 'FIRE', sub: 'W', cls: 'ag-fire', aria: 'Player 1 fire' },
         { key: 'a', label: '\u25c0', sub: 'A', aria: 'Player 1 left' },
         { key: 'd', label: '\u25b6', sub: 'D', aria: 'Player 1 right' }
       ] },
-      { id: 'p2', pos: 'br', type: 'ship', label: 'P2', buttons: [
+      { id: 'p2', pos: 'br', type: 'stack', label: 'P2', buttons: [
+        { key: 'l', label: 'AUTO', sub: 'P2', aria: 'Auto fire P2' },
         { key: 'up', label: 'FIRE', sub: '\u2191', cls: 'ag-fire', aria: 'Player 2 fire' },
         { key: 'left', label: '\u25c0', sub: '\u2190', aria: 'Player 2 left' },
         { key: 'right', label: '\u25b6', sub: '\u2192', aria: 'Player 2 right' }
-      ] },
-      { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL.concat([
-        { key: 'f', label: 'AUTO', sub: 'P1', aria: 'Auto fire P1' },
-        { key: 'l', label: 'AUTO', sub: 'P2', aria: 'Auto fire P2' }
-      ]) }
+      ] }
     ]
   };
 
