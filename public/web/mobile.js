@@ -96,26 +96,21 @@
         { key: 'enter', label: '\u21b5', aria: 'Confirm' }
       ] }
     ],
-    // Snake menu: no P/ESC (only during gameplay).
+    // Snake: movement only (pause/back already exist in-game).
     snake: [
       { id: 'dpad', pos: 'bl', type: 'dpad' }
     ],
     snake_game: [
-      { id: 'dpad', pos: 'bl', type: 'dpad' },
-      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL }
+      { id: 'dpad', pos: 'bl', type: 'dpad' }
     ],
-    // Tetris menu: no P/ESC (only during gameplay).
+    // Tetris: arrow keys only.
     tetris: [
-      { id: 'dpad', pos: 'bl', type: 'dpad' },
-      { id: 'actions', pos: 'br', buttons: [
-        { key: 'enter', label: '\u21b5', aria: 'Confirm' }
-      ] }
+      { id: 'dpad', pos: 'bl', type: 'dpad' }
     ],
     tetris_game: [
-      { id: 'dpad', pos: 'bl', type: 'dpad' },
-      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL }
+      { id: 'dpad', pos: 'bl', type: 'dpad' }
     ],
-    // Pong setup menus: paddles visible, no P/ESC until gameplay.
+    // Pong: paddle controls only (pause/back exist in-game).
     pong_ai: [
       { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
         { key: 'w', label: '\u25b2', sub: 'W', aria: 'Paddle up' },
@@ -136,8 +131,7 @@
       { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
         { key: 'w', label: '\u25b2', sub: 'W', aria: 'Paddle up' },
         { key: 's', label: '\u25bc', sub: 'S', aria: 'Paddle down' }
-      ] },
-      { id: 'actions', pos: 'br', buttons: ACTIONS_SMALL }
+      ] }
     ],
     pong_game_pvp: [
       { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
@@ -147,8 +141,7 @@
       { id: 'p2', pos: 'br', type: 'stack', label: 'P2', buttons: [
         { key: 'up', label: '\u25b2', sub: '\u2191', aria: 'Player 2 up' },
         { key: 'down', label: '\u25bc', sub: '\u2193', aria: 'Player 2 down' }
-      ] },
-      { id: 'actions', pos: 'tm', buttons: ACTIONS_SMALL }
+      ] }
     ],
     // Pong score entry: only the numeric keypad + back/confirm.
     pong_score: [
@@ -163,11 +156,9 @@
         { key: 'enter', label: '\u21b5', aria: 'Confirm' }
       ] }
     ],
-    // Solo: split movement for two-thumb play (left = A, right = D), fire on both sides.
+    // Solo: move left/right + shoot + auto only (pause/back exist in-game).
     space_solo: [
       { id: 'p1l', pos: 'bl', type: 'stack', label: 'MOVE', buttons: [
-        { key: 'p', label: 'P', aria: 'Pause' },
-        { key: 'escape', label: 'ESC', aria: 'Back' },
         { key: 'w', label: 'FIRE', sub: 'W / SPACE', cls: 'ag-fire', aria: 'Fire' },
         { key: 'a', label: '\u25c0', sub: 'A', aria: 'Left' }
       ] },
@@ -177,11 +168,9 @@
         { key: 'd', label: '\u25b6', sub: 'D', aria: 'Right' }
       ] }
     ],
-    // Co-op: P1 left, P2 right. No P2 controls shown in solo (separate context).
+    // Co-op: move/shoot/auto only.
     space_coop: [
       { id: 'p1', pos: 'bl', type: 'stack', label: 'P1', buttons: [
-        { key: 'p', label: 'P', aria: 'Pause' },
-        { key: 'escape', label: 'ESC', aria: 'Back' },
         { key: 'f', label: 'AUTO', sub: 'P1', aria: 'Auto fire P1' },
         { key: 'w', label: 'FIRE', sub: 'W', cls: 'ag-fire', aria: 'Player 1 fire' },
         { key: 'a', label: '\u25c0', sub: 'A', aria: 'Player 1 left' },
